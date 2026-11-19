@@ -10,14 +10,18 @@
 //   обои: wallLeft, wallRight - цвет левой и правой стены (правая в тени,
 //         потемнее); trim - торцы стен; baseboard - плинтус; pattern - узор:
 //         stripes, stars, dots, hearts, diamonds, bricks, boards, clouds,
-//         leaves, grid (или null - без узора); patternColor, patternColor2 -
+//         leaves, grid, flowers (цветочки), scales (чешуйки ар-деко), damask
+//         (вензеля) или null - без узора; patternColor, patternColor2 -
 //         его цвета, лучше полупрозрачные: узор ложится поверх цвета стены;
 //         patternGlow - узор светится (неон), от 0 до 1;
 //   пол:  floor - основной цвет [оттенок, насыщенность, яркость] (HSL);
-//         floor2 - второй цвет: швы плитки, клетки шахмат, прожилки мрамора;
+//         floor2 - второй цвет: швы плитки, клетки шахмат, прожилки мрамора,
+//         светящиеся линии неона вдоль; floor3 - третий: линии неона поперёк;
 //         floorStyle - planks (доски), tiles (плитка), checker (шахматы),
 //         herringbone (паркет ёлочкой), carpet (ковролин), grass (трава),
-//         hex (соты), marble (мрамор); base - подставка под комнатой.
+//         hex (соты), marble (мрамор), flagstone (каменные плиты), neon
+//         (неон: тёмная плитка со светящимися швами); floorGlow - пол
+//         светится, от 0 до 1 (у неона - его линии); base - подставка под комнатой.
 //
 // Темы (catalog.json → themes) - вид комнаты по имени. Их выбирает бот для
 // лавок NPC, если в коде комнаты лавки нет своих обоев и пола. В теме могут
@@ -30,13 +34,13 @@ export const isFinish = (type) => Boolean(type) && FINISHES.includes(type.surfac
 
 // За что отвечают обои, а за что - пол
 const WALL_KEYS = ['wallLeft', 'wallRight', 'trim', 'baseboard', 'pattern', 'patternColor', 'patternColor2', 'patternGlow'];
-const FLOOR_KEYS = ['floor', 'floor2', 'floorStyle', 'base'];
+const FLOOR_KEYS = ['floor', 'floor2', 'floor3', 'floorStyle', 'floorGlow', 'base'];
 
 // Обычная комната игрока
 export const DEFAULT_THEME = {
   wallLeft: '#7d889d', wallRight: '#566377', trim: '#eef1f5', baseboard: '#39404f',
   pattern: null, patternColor: 'rgba(255, 255, 255, 0.2)', patternColor2: null, patternGlow: 0,
-  floor: [214, 20, 34], floor2: null, floorStyle: 'planks', base: '#262a35',
+  floor: [214, 20, 34], floor2: null, floor3: null, floorStyle: 'planks', floorGlow: 0, base: '#262a35',
 };
 
 // Обои или пол поверх темы: всё, за что они отвечают, - их, а чего у них
@@ -343,10 +347,153 @@ const FLOOR_STYLES = {
       ctx.fillRect(0, k * c - 1.5, size, 3);
     }
   },
+
+  // Каменные плиты: тёмный камень, ряды в клетку и в полторы, плиты разной
+  // длины вразбежку, широкие тёмные швы. На камне - пятна, крапинки и
+  // трещинки, местами пол темнее, будто сырой. Мрачный пол, как в подземелье
+  flagstone(ctx, size, cells, color, second) {
+    const c = size / cells;
+    const random = seeded(53);
+    ctx.fillStyle = hsl(second);
+    ctx.fillRect(0, 0, size, size);
+    const gap = Math.max(4, c * 0.05);
+    const stone = (x, y, w, h) => {
+      ctx.save();
+      roundedRect(ctx, x, y, w, h, Math.min(w, h) * 0.1);
+      ctx.clip();
+      ctx.fillStyle = hsl(color, random() * 7 - 3.5);
+      ctx.fillRect(x, y, w, h);
+      // Камень неровного цвета: мягкие пятна светлее и темнее
+      for (let i = 0; i < 7; i++) {
+        ctx.fillStyle = hsl(color, random() * 9 - 5, 0.3);
+        ctx.beginPath();
+        ctx.ellipse(x + random() * w, y + random() * h, 6 + random() * w * 0.3, 6 + random() * h * 0.25, random() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Крапинки
+      for (let i = 0; i < (w * h) / 500; i++) {
+        ctx.fillStyle = random() < 0.45 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x + random() * w, y + random() * h, 2.5, 2.5);
+      }
+      // Плита чуть выпуклая: светлее к верхнему краю, темнее к нижнему
+      const shine = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);
+      shine.addColorStop(0, 'rgba(255,255,255,0.08)');
+      shine.addColorStop(0.5, 'rgba(255,255,255,0)');
+      shine.addColorStop(1, 'rgba(0,0,0,0.22)');
+      ctx.fillStyle = shine;
+      ctx.fillRect(x, y, w, h);
+      // Трещинка: ломаная от края плиты внутрь
+      if (random() < 0.45) {
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        let px = x + w * (0.15 + random() * 0.7), py = random() < 0.5 ? y : y + h;
+        const down = py === y ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        for (let k = 0; k < 5; k++) {
+          px += (random() - 0.5) * w * 0.18;
+          py += down * h * (0.08 + random() * 0.1);
+          ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Кромка: сверху светлее, снизу - тень в шов
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.beginPath(); ctx.moveTo(x + 4, y + 1.5); ctx.lineTo(x + w - 4, y + 1.5); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath(); ctx.moveTo(x + 4, y + h - 1.5); ctx.lineTo(x + w - 4, y + h - 1.5); ctx.stroke();
+    };
+    for (let y = 0; y < size - 1;) {
+      const h = Math.min(size - y, (random() < 0.5 ? 1 : 1.5) * c);
+      let x = -random() * c;
+      while (x < size) {
+        const w = c * (1 + Math.floor(random() * 3) * 0.5);
+        stone(x + gap / 2, y + gap / 2, w - gap, h - gap);
+        x += w;
+      }
+      y += h;
+    }
+    // Сырые места: пол там темнее
+    for (let i = 0; i < 5; i++) {
+      const x = random() * size, y = random() * size, r = c * (0.8 + random() * 1.4);
+      const damp = ctx.createRadialGradient(x, y, 0, x, y, r);
+      damp.addColorStop(0, 'rgba(0,0,0,0.26)');
+      damp.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = damp;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // Зерно камня
+    const image = ctx.getImageData(0, 0, size, size);
+    const data = image.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const noise = (random() - 0.5) * 12;
+      data[i] += noise; data[i + 1] += noise; data[i + 2] += noise;
+    }
+    ctx.putImageData(image, 0, 0);
+  },
+
+  // Неон: тёмная глянцевая плитка, по два ряда на клетку. Швы светятся:
+  // вдоль - вторым цветом (floor2), поперёк - третьим (floor3), как у обоев
+  // «Неоновая сетка». У линии мягкое сияние, яркая сердцевина и светлая
+  // нить посередине. Светится пол, если у него есть floorGlow
+  neon(ctx, size, cells, color, second, third) {
+    const n = cells * 2, c = size / n;
+    const random = seeded(59);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const x = i * c, y = j * c;
+        ctx.fillStyle = hsl(color, random() * 3 - 1.5);
+        ctx.fillRect(x, y, c, c);
+        // Блик на стекле плитки
+        const shine = ctx.createLinearGradient(x, y, x + c, y + c);
+        shine.addColorStop(0, 'rgba(255,255,255,0.07)');
+        shine.addColorStop(0.45, 'rgba(255,255,255,0)');
+        shine.addColorStop(1, 'rgba(0,0,0,0.14)');
+        ctx.fillStyle = shine;
+        ctx.fillRect(x, y, c, c);
+      }
+    }
+    const lines = (vertical) => {
+      ctx.beginPath();
+      for (let k = 0; k <= n; k++) {
+        if (vertical) { ctx.moveTo(k * c, 0); ctx.lineTo(k * c, size); } else { ctx.moveTo(0, k * c); ctx.lineTo(size, k * c); }
+      }
+      ctx.stroke();
+    };
+    ctx.lineCap = 'butt';
+    for (const [tone, vertical] of [[third, false], [second, true]]) {
+      ctx.strokeStyle = hsl(tone, -8, 0.4);
+      ctx.lineWidth = c * 0.16;
+      ctx.shadowColor = hsl(tone);
+      ctx.shadowBlur = c * 0.3;
+      lines(vertical);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = hsl(tone);
+      ctx.lineWidth = c * 0.06;
+      lines(vertical);
+      ctx.strokeStyle = hsl(tone, 24);
+      ctx.lineWidth = c * 0.02;
+      lines(vertical);
+    }
+  },
 };
 
+// Путь прямоугольника со скруглёнными углами
+function roundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 // Насколько пол блестит
-const FLOOR_ROUGHNESS = { marble: 0.38, tiles: 0.55, checker: 0.5, hex: 0.6, carpet: 1, grass: 1 };
+const FLOOR_ROUGHNESS = { marble: 0.38, tiles: 0.55, checker: 0.5, hex: 0.6, carpet: 1, grass: 1, flagstone: 0.92, neon: 0.32 };
 export const floorRoughness = (theme) => FLOOR_ROUGHNESS[theme.floorStyle] ?? 0.85;
 
 const textures = new Map();
@@ -359,16 +506,30 @@ function cached(key, make) {
 export function floorTexture(theme, cells = 8) {
   const color = theme.floor || DEFAULT_THEME.floor;
   const second = theme.floor2 || [color[0], color[1], Math.max(0, color[2] - 18)];
+  const third = theme.floor3 || second;
   const style = FLOOR_STYLES[theme.floorStyle] ? theme.floorStyle : 'planks';
-  return cached(`floor|${style}|${color}|${second}|${cells}`, () => {
+  return cached(`floor|${style}|${color}|${second}|${third}|${cells}`, () => {
     const size = 1024;
     const canvas = canvasOf(size);
-    FLOOR_STYLES[style](canvas.getContext('2d'), size, cells, color, second);
+    FLOOR_STYLES[style](canvas.getContext('2d'), size, cells, color, second, third);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
     return texture;
   });
+}
+
+// Материал пола с картинкой map. Светящийся пол (floorGlow, неон) светится
+// своей же картинкой: тёмная плитка почти не светится, яркие линии - сильно.
+// glow - насколько ярче или тусклее, чем в комнате (образец на карточке)
+export function floorMaterial(theme, map, glow = 1) {
+  const material = new THREE.MeshStandardMaterial({ map, roughness: floorRoughness(theme) });
+  if (theme.floorGlow) {
+    material.emissiveMap = map;
+    material.emissive = new THREE.Color(0xffffff);
+    material.emissiveIntensity = theme.floorGlow * glow;
+  }
+  return material;
 }
 
 // --- обои: плитка узора 256×256, повторяется по стене ---
@@ -520,7 +681,133 @@ const WALL_PATTERNS = {
     }
     ctx.shadowBlur = 0;
   },
+
+  // Цветочки: пятилепестковые, крупные и мелкие вразбежку, серединка -
+  // вторым цветом
+  flowers(ctx, size, c1, c2) {
+    const spots = [[64, 64, 34, 0.2], [192, 192, 34, 0.9], [192, 60, 16, 0.6], [62, 194, 16, 1.4]];
+    inOneColor(ctx, size, c1, (layer) => {
+      for (const [x, y, r, turn] of spots) {
+        for (let i = 0; i < 5; i++) {
+          const a = turn + (i / 5) * Math.PI * 2;
+          layer.beginPath();
+          layer.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.36, a, 0, Math.PI * 2);
+          layer.fill();
+        }
+      }
+    });
+    inOneColor(ctx, size, c2, (layer) => {
+      for (const [x, y, r] of spots) {
+        layer.beginPath(); layer.arc(x, y, r * 0.26, 0, Math.PI * 2); layer.fill();
+      }
+    });
+  },
+
+  // Чешуйки (ар-деко): ряды полукруглых «веерков» вразбежку, в каждом -
+  // дужка поменьше вторым цветом
+  scales(ctx, size, c1, c2) {
+    const w = 128, h = 64;
+    const each = (draw) => {
+      for (let row = -1; row <= 4; row++) {
+        for (let k = -1; k <= 2; k++) draw(k * w + (row % 2 ? w / 2 : 0) + w / 2, row * h);
+      }
+    };
+    inOneColor(ctx, size, c1, (layer) => {
+      layer.lineWidth = 6;
+      each((x, y) => { layer.beginPath(); layer.arc(x, y, w / 2 - 3, 0, Math.PI); layer.stroke(); });
+    });
+    inOneColor(ctx, size, c2, (layer) => {
+      layer.lineWidth = 3.5;
+      layer.lineCap = 'round';
+      each((x, y) => {
+        layer.beginPath(); layer.arc(x, y, w / 2 - 18, 0.16 * Math.PI, 0.84 * Math.PI); layer.stroke();
+        layer.beginPath(); layer.arc(x, y, w / 2 - 34, 0.24 * Math.PI, 0.76 * Math.PI); layer.stroke();
+      });
+    });
+  },
+
+  // Дамаск: вензель - каплевидный стебель, по бокам завитки листьев, сверху
+  // трилистник; вензеля - вразбежку, между ними - ромбики вторым цветом
+  damask(ctx, size, c1, c2) {
+    const spots = [[64, 66], [192, 194]];
+    inOneColor(ctx, size, c1, (layer) => {
+      for (const [x, y] of spots) {
+        layer.save();
+        layer.translate(x, y);
+        // Стебель-капля
+        layer.beginPath();
+        layer.moveTo(0, -40);
+        layer.bezierCurveTo(13, -26, 15, -4, 0, 20);
+        layer.bezierCurveTo(-15, -4, -13, -26, 0, -40);
+        layer.fill();
+        // Трилистник сверху и бутон снизу
+        for (const [dx, dy, r] of [[0, -50, 7], [-9, -45, 5], [9, -45, 5], [0, 30, 6]]) {
+          layer.beginPath(); layer.arc(dx, dy, r, 0, Math.PI * 2); layer.fill();
+        }
+        // Завитки: лист от низа стебля вбок и вверх, кончик закручен внутрь
+        for (const side of [-1, 1]) {
+          layer.save();
+          layer.scale(side, 1);
+          layer.beginPath();
+          layer.moveTo(3, 26);
+          layer.bezierCurveTo(30, 30, 50, 10, 46, -12);
+          layer.bezierCurveTo(43, -30, 24, -34, 18, -20);
+          layer.bezierCurveTo(14, -10, 24, -4, 29, -12);
+          layer.bezierCurveTo(31, 6, 18, 18, 3, 18);
+          layer.closePath();
+          layer.fill();
+          // Листик внизу
+          layer.beginPath();
+          layer.moveTo(2, 34);
+          layer.quadraticCurveTo(22, 34, 30, 48);
+          layer.quadraticCurveTo(12, 50, 2, 38);
+          layer.fill();
+          layer.restore();
+        }
+        layer.restore();
+      }
+    });
+    inOneColor(ctx, size, c2, (layer) => {
+      for (const [x, y] of [[192, 66], [64, 194]]) {
+        layer.beginPath();
+        layer.moveTo(x, y - 13); layer.lineTo(x + 8, y); layer.lineTo(x, y + 13); layer.lineTo(x - 8, y);
+        layer.closePath();
+        layer.fill();
+      }
+      // Прожилки в завитках
+      layer.lineWidth = 2;
+      layer.lineCap = 'round';
+      for (const [x, y] of spots) {
+        for (const side of [-1, 1]) {
+          layer.beginPath();
+          layer.moveTo(x + side * 8, y + 22);
+          layer.bezierCurveTo(x + side * 30, y + 20, x + side * 40, y + 2, x + side * 36, y - 12);
+          layer.stroke();
+        }
+        layer.beginPath(); layer.moveTo(x, y - 28); layer.lineTo(x, y + 8); layer.stroke();
+      }
+    });
+  },
 };
+
+// Узор одним полупрозрачным цветом без «нахлёстов»: детали рисуются
+// непрозрачными на отдельном холсте, а он ложится с прозрачностью цвета.
+// Так лепестки и завитки, наложенные друг на друга, не темнеют на стыках
+function inOneColor(ctx, size, color, draw) {
+  const probe = canvasOf(1).getContext('2d', { willReadFrequently: true });
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = color;
+  probe.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+  const layer = canvasOf(size);
+  const lctx = layer.getContext('2d');
+  lctx.fillStyle = lctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+  draw(lctx);
+  ctx.save();
+  ctx.globalAlpha = a / 255;
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+}
 
 // Узор обоев. background - залить цветом (для образца в лавке), без него -
 // прозрачная картинка поверх стены. repeat - сколько раз узор помещается

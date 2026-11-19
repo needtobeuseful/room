@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { DEFAULT_THEME, floorRoughness, floorTexture, patternMaterial } from './finish.js';
+import { DEFAULT_THEME, floorMaterial, floorTexture, patternMaterial } from './finish.js';
 
 const WALL_THICKNESS = 0.35;
 // Направление на камеру: изометрия (1, 1, 1) чуть приплюснута сверху
@@ -46,8 +46,7 @@ export function buildRoom(room, theme = DEFAULT_THEME) {
   group.add(solid(new RoundedBoxGeometry(S + T + 0.3, 0.5, S + T + 0.3, 3, 0.12), theme.base,
     S / 2 - T / 2, -0.26, S / 2 - T / 2));
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S),
-    new THREE.MeshStandardMaterial({ map: floorTexture(theme), roughness: floorRoughness(theme) }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), floorMaterial(theme, floorTexture(theme)));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(S / 2, 0.002, S / 2);
   floor.receiveShadow = true;

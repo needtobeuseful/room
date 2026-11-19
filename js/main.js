@@ -1,6 +1,6 @@
 // Редактор комнаты: коллекция мебели зрителя и её расстановка.
 //
-// Ссылку на редактор присылает бот по команде !комната. После # в ней -
+// Ссылку на редактор присылает бот - за награду канала (или !комната). После # в ней -
 // один код (codec.js, encodeLink): ник зрителя, мебель из его коллекции,
 // которой нет в комнате, и сама комната. Расставленное - тоже его: сайт
 // прибавляет его к коллекции сам. Старые ссылки (#n=ник&i=коллекция&r=
@@ -28,6 +28,23 @@ import { decodeInventory, decodeRoom, encodeLink, encodeRoom, LINK_ROOM, MAX_ITE
 import { makeThumbnails } from './thumbs.js';
 
 const $ = (selector) => document.querySelector(selector);
+
+// Раскладка на телефоне - те же условия, что в style.css: вертикально панель
+// снизу, горизонтально - справа. TOUCH - управляют пальцем, а не мышью
+const PHONE = matchMedia('(max-width: 760px) and (orientation: portrait), (max-width: 560px)');
+const LANDSCAPE = matchMedia('(max-height: 500px) and (orientation: landscape) and (min-width: 561px)');
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+
+// На телефоне - сколько пикселей сцены закрыто: сверху шапкой и снизу краем
+// панели (вертикально). Сцену вписываем в то, что между ними. Горизонтально
+// шапка - две плашки по углам, середину не закрывает. null - не телефон
+function stageInsets(stage) {
+  if (LANDSCAPE.matches) return { top: 0, bottom: 0 };
+  if (!PHONE.matches) return null;
+  const height = stage.clientHeight;
+  const top = document.querySelector('.topbar').getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 6;
+  return { top: Math.max(0, Math.min(height * 0.3, top)), bottom: 16 };
+}
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function plural(n, forms) {
@@ -74,7 +91,7 @@ function own(code, count) {
 }
 
 if (incoming.error || (incoming.link && !linked)) {
-  brokenLink = `Ссылка повреждена (${incoming.error || 'это ссылка на другую страницу'}) - попроси у бота новую: !комната`;
+  brokenLink = `Ссылка повреждена (${incoming.error || 'это ссылка на другую страницу'}) - возьми у бота новую`;
 } else if (linked) {
   for (const [code, count] of linked.inventory) own(code, count);
   for (const p of linked.room) own(p.code, 1);
@@ -82,7 +99,7 @@ if (incoming.error || (incoming.link && !linked)) {
   try {
     for (const [code, count] of decodeInventory(inventoryText)) own(code, count);
   } catch (error) {
-    brokenLink = `Ссылка повреждена (${error.message}) - попроси у бота новую: !комната`;
+    brokenLink = `Ссылка повреждена (${error.message}) - возьми у бота новую`;
   }
 }
 
@@ -577,7 +594,10 @@ function renderCollection(thumbs) {
     const tab = document.createElement('button');
     tab.dataset.section = id;
     tab.innerHTML = `${title}<b>${items.length}</b>`;
-    tab.addEventListener('click', () => showSection(id));
+    tab.addEventListener('click', () => {
+      setSheet(false);
+      showSection(id);
+    });
     tabsEl.append(tab);
 
     const group = document.createElement('div');
@@ -746,6 +766,39 @@ function setupCatalogTools() {
   });
 }
 
+// ---------------------------------------------------------------- панель на телефоне
+
+// На телефоне панель с вещами - снизу. Ручка над ней сворачивает список (видно
+// всю сцену) и разворачивает обратно; ручку можно и потянуть пальцем
+const appEl = $('#app');
+const handle = $('#sheet-handle');
+let swipe = null, swipedAt = 0;
+
+function setSheet(collapsed) {
+  appEl.classList.toggle('sheet-collapsed', collapsed);
+  handle.setAttribute('aria-expanded', String(!collapsed));
+  handle.setAttribute('aria-label', collapsed ? 'Развернуть список' : 'Свернуть список');
+}
+
+handle.addEventListener('pointerdown', (event) => {
+  swipe = { y: event.clientY, id: event.pointerId };
+  handle.setPointerCapture(event.pointerId);
+});
+handle.addEventListener('pointerup', (event) => {
+  if (!swipe || swipe.id !== event.pointerId) return;
+  const dy = event.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dy) < 24) return;
+  setSheet(dy > 0);
+  swipedAt = performance.now();
+});
+handle.addEventListener('pointercancel', () => { swipe = null; });
+handle.addEventListener('click', () => {
+  // Потянули - уже свернули или развернули; просто нажали - переключаем
+  if (performance.now() - swipedAt < 500) return;
+  setSheet(!appEl.classList.contains('sheet-collapsed'));
+});
+
 // ---------------------------------------------------------------- подсказки
 
 const toastEl = $('#toast');
@@ -764,9 +817,18 @@ function hideHint() {
 // ---------------------------------------------------------------- кадр
 
 function resize() {
-  const width = stage.clientWidth, height = stage.clientHeight;
+  const width = stage.clientWidth, height = Math.max(1, stage.clientHeight);
   renderer.setSize(width, height, false);
-  fitCamera(camera, room.bounds, width, height);
+  // На телефоне комната вписывается между шапкой и краем панели
+  const inset = stageInsets(stage) || { top: 0, bottom: 0 };
+  const seen = Math.max(1, height - inset.top - inset.bottom);
+  fitCamera(camera, room.bounds, width, seen);
+  if (inset.top || inset.bottom) {
+    const perPixel = (camera.top - camera.bottom) / seen;
+    camera.top += inset.top * perPixel;
+    camera.bottom -= inset.bottom * perPixel;
+    camera.updateProjectionMatrix();
+  }
 }
 new ResizeObserver(resize).observe(stage);
 resize();
@@ -829,12 +891,15 @@ function setupTexts() {
     $('#mode-badge').hidden = false;
     $('#shop-title').textContent = 'Вся мебель';
     $('#shop-sub').textContent = 'Режим каталога: без ограничений, для особых комнат игры';
-    $('#hint').innerHTML = 'Нажми на мебель справа - она появится в комнате.<br>Перетаскивай её мышью или пальцем. Обои и пол - на своих вкладках.';
+    $('#hint').innerHTML = PHONE.matches
+      ? 'Нажми на мебель внизу - она появится в комнате.<br>Двигай её пальцем. Обои и пол - на своих вкладках.'
+      : 'Нажми на мебель справа - она появится в комнате.<br>Перетаскивай её мышью или пальцем. Обои и пол - на своих вкладках.';
     $('#result-title').textContent = 'Код комнаты';
     $('#result-lead').textContent = 'Код этой расстановки. Мебель в нём не сверяется ни с чьей коллекцией:';
     $('#result-note').textContent = 'Режим каталога: открыт без коллекции игрока.';
     return;
   }
+  if (TOUCH) $('#hint').innerHTML = 'Нажми на мебель в коллекции - она появится в комнате.<br>Двигай её пальцем.';
   const title = playerName ? `Комната ${playerName}` : 'Моя комната';
   document.title = title;
   $('#title').textContent = title;

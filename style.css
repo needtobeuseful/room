@@ -26,17 +26,22 @@ body {
   background:
     radial-gradient(70% 70% at 40% 42%, #d9975a 0%, #a8653a 45%, #4a2a1f 100%);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+  /* Быстрые нажатия подряд - это нажатия, а не приближение страницы */
+  touch-action: manipulation;
 }
 
 #app {
   display: flex;
   height: 100%;
+  /* На телефоне - ровно видимая часть экрана, без панелей браузера */
+  height: 100dvh;
 }
 
 /* ------------------------------------------------------------ сцена */
@@ -179,8 +184,10 @@ button {
   font-weight: 700;
 }
 
-.toolbar button:hover {
-  background: rgba(255, 255, 255, 0.16);
+@media (hover: hover) {
+  .toolbar button:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
 }
 
 .toolbar button:disabled {
@@ -317,8 +324,10 @@ button {
   opacity: 0.7;
 }
 
-.shop-tabs button:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .shop-tabs button:hover {
+    color: var(--ink);
+  }
 }
 
 .shop-tabs button.on {
@@ -357,8 +366,10 @@ button {
   transition: background 0.2s, transform 0.15s, opacity 0.2s;
 }
 
-.card:hover {
-  background: rgba(255, 255, 255, 0.1);
+@media (hover: hover) {
+  .card:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
 
 .card:active {
@@ -501,8 +512,10 @@ button {
   color: var(--accent-ink);
 }
 
-.primary:hover {
-  filter: brightness(1.1);
+@media (hover: hover) {
+  .primary:hover {
+    filter: brightness(1.1);
+  }
 }
 
 .ghost {
@@ -510,8 +523,10 @@ button {
   background: transparent;
 }
 
-.ghost:hover {
-  background: rgba(255, 255, 255, 0.08);
+@media (hover: hover) {
+  .ghost:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 .small {
@@ -583,43 +598,148 @@ dialog .row.end {
 
 /* ------------------------------------------------------------ телефон */
 
-@media (max-width: 760px) {
+/* Ручка нижней панели - только на телефоне */
+.sheet-handle {
+  display: none;
+}
+
+/* Телефон вертикально (и узкое окно): сцена сверху, панель снизу. Ручкой
+   панель сворачивается до вкладок и кнопок - и видно всю сцену */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 560px) {
   #app {
     flex-direction: column;
   }
 
   #shop {
+    position: relative;
+    z-index: 2;
     width: auto;
-    height: 42%;
+    height: 58%;
+    margin-top: -16px;
     border-left: 0;
     border-top: 1px solid var(--panel-line);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.3);
+  }
+
+  #app.sheet-collapsed #shop {
+    height: auto;
+  }
+
+  #app.sheet-collapsed .shop-list,
+  #app.sheet-collapsed .catalog-tools {
+    display: none;
+  }
+
+  .sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 100%;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+  }
+
+  .sheet-handle span {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.3);
+    transition: background 0.2s, width 0.2s;
+  }
+
+  #app.sheet-collapsed .sheet-handle span {
+    width: 56px;
+    background: var(--accent);
   }
 
   .shop-head {
     display: none;
   }
 
+  .shop-tabs {
+    margin: 2px 12px 8px;
+  }
+
+  .catalog-tools {
+    padding: 0 12px 8px;
+  }
+
+  .shop-list {
+    padding: 0 10px 10px;
+  }
+
   .cards {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .card {
+    padding: 6px 6px 7px;
+    border-radius: 12px;
   }
 
   .card .name {
     font-size: 12px;
   }
 
-  .shop-tabs {
-    margin-top: 10px;
+  .card .rarity,
+  .card .size {
+    font-size: 10.5px;
   }
 
-  .hint {
-    white-space: normal;
-    width: calc(100% - 32px);
-    font-size: 13px;
+  .shop-foot {
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    gap: 8px;
+  }
+
+  .title {
+    min-width: 0;
+    padding: 7px 12px;
   }
 
   .title b {
+    overflow: hidden;
     font-size: 15px;
     white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .count-pill {
+    padding: 6px 12px 6px 10px;
+    font-size: 14px;
+  }
+
+  .count-pill svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hint {
+    bottom: 26px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    padding: 8px 12px;
+    font-size: 12.5px;
+    white-space: normal;
+  }
+
+  .toast {
+    top: 60px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    font-size: 13px;
+    text-align: center;
   }
 
   .badge .long {
@@ -628,6 +748,112 @@ dialog .row.end {
 
   .badge .short {
     display: inline;
+  }
+}
+
+/* Телефон горизонтально: панель справа, поуже и без заголовка */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 561px) {
+  :root {
+    --shop-width: min(44vw, 360px);
+  }
+
+  #shop {
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .shop-head {
+    display: none;
+  }
+
+  .shop-tabs {
+    margin-top: 10px;
+  }
+
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .card .name {
+    font-size: 12px;
+  }
+
+  .shop-foot {
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .shop-foot .primary,
+  .shop-foot .ghost {
+    height: 40px;
+  }
+
+  .topbar {
+    top: 8px;
+    left: max(12px, env(safe-area-inset-left));
+  }
+
+  .title {
+    padding: 6px 12px;
+  }
+
+  .title b {
+    font-size: 15px;
+  }
+
+  .count-pill {
+    padding: 5px 12px 5px 10px;
+    font-size: 14px;
+  }
+
+  .hint {
+    display: none;
+  }
+}
+
+/* Пальцем попасть труднее, чем мышью: кнопки покрупнее */
+@media (pointer: coarse) {
+  .shop-tabs button {
+    height: 36px;
+  }
+
+  .toolbar button {
+    height: 42px;
+    min-width: 42px;
+  }
+
+  .small {
+    height: 40px;
+  }
+}
+
+/* Окно «Готово» на маленьком экране листается. Поле ссылки - 16px: с
+   мелким шрифтом iPhone приближает страницу, когда в него попадаешь */
+@media (max-width: 560px), (max-height: 500px) {
+  dialog {
+    max-height: calc(100dvh - 24px);
+    padding: 18px 16px;
+    overflow-y: auto;
+  }
+
+  dialog h2 {
+    font-size: 20px;
+  }
+
+  dialog .code {
+    max-height: 32vh;
+    overflow-y: auto;
+  }
+
+  dialog input {
+    font-size: 16px;
+  }
+
+  dialog .row {
+    flex-wrap: wrap;
+  }
+
+  dialog .row button {
+    margin-left: auto;
   }
 }
 

@@ -381,12 +381,13 @@ function figureSprites(look, at) {
   return { sprites: result, model };
 }
 
-// Какую часть фигурки показать на карточке новой вещи: [низ, верх, полуширина], от пола
+// Какую часть фигурки показать на карточке новой вещи: [низ, верх, полуширина], от пола.
+// longTop - длинный верх (платье, кимоно, мантия), почти до пола
 const OUTFIT_FRAMES = {
   headwear: [0.97, 2.37, 0.48], hair: [0.97, 2.22, 0.48], hair_color: [0.97, 2.17, 0.48],
   head_extra: [1.07, 2.52, 0.55], ears: [1.07, 2.32, 0.5],
   eyes: [1.07, 1.82, 0.42], nose: [1.07, 1.82, 0.42], eye_color: [1.07, 1.82, 0.42],
-  skin: [0.72, 1.92, 0.5], top: [0.57, 1.32, 0.5], bottom: [0.07, 0.87, 0.42], shoes: [-0.08, 0.42, 0.42],
+  skin: [0.72, 1.92, 0.5], top: [0.57, 1.32, 0.5], longTop: [0.02, 1.37, 0.55], bottom: [0.07, 0.87, 0.42], shoes: [-0.08, 0.42, 0.42],
   wings: [0.47, 1.87, 0.95], tail: [0.27, 1.37, 0.75],
 };
 // Хвост виден со спины - его показываем вполоборота сзади
@@ -401,9 +402,14 @@ function outfitPicture(message) {
   const item = kit.wardrobe.byId.get(message.item);
   if (!look || !item) return null;
   look[item.slot] = item.id;
+  // Под платьем низ не виден - на картинке нового низа вместо платья обычный верх
+  if (item.slot === 'bottom' && kit.hidesBottom && kit.hidesBottom(kit.wardrobe.byId.get(look.top))) {
+    look.top = kit.wardrobe.defaultLook().top;
+  }
   const model = kit.buildFigure(kit.wardrobe, look);
   model.rotation.y = OUTFIT_TURN[item.slot] ?? kit.FACING.down;
-  const [y0, y1, r] = OUTFIT_FRAMES[item.slot] || [0, 2.5, 0.6];
+  const long = kit.isLong && kit.isLong(item);
+  const [y0, y1, r] = (long ? OUTFIT_FRAMES.longTop : OUTFIT_FRAMES[item.slot]) || [0, 2.5, 0.6];
   // Около 160 точек по высоте - для карточки хватает с запасом
   const ppu = 160 / ((y1 - y0) * 0.84 + r);
   return renderFrame(model, boxPoints(new THREE.Vector3(), r, y0, y1), ppu).url;
