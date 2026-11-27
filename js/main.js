@@ -65,11 +65,13 @@ const ROOM = catalog.room;
 const S = ROOM.size;
 const H = ROOM.wallHeight;
 const RARITIES = catalog.rarities || {};
+const rarityOrder = Object.keys(RARITIES);
 const SETS = catalog.sets || {};
 const THEMES = catalog.themes || {};
 const TEMPLATES = catalog.templates || {};
 const typeById = new Map(catalog.items.map((type) => [type.id, type]));
 const typeByCode = new Map(catalog.items.map((type) => [type.code, type]));
+const retired = new Set(Object.values(catalog.retired || {}));
 
 // ---------------------------------------------------------------- что пришло в ссылке
 
@@ -85,6 +87,7 @@ let unknownOwned = 0;          // мебель, которой этот сайт
 let brokenLink = '';
 
 function own(code, count) {
+  if (retired.has(code)) return;
   allOwned.set(code, (allOwned.get(code) || 0) + count);
   if (typeByCode.has(code)) owned.set(code, (owned.get(code) || 0) + count);
   else unknownOwned += count;
@@ -193,8 +196,19 @@ function setTarget(item, p, lift = 0) {
   item.targetRot = pose.rot;
 }
 
+// Плоскость для мыши на занятом предмете участке стены. Raycaster видит
+// её сквозь отверстия в модели, а ближайший к камере предмет по-прежнему
+// выигрывает. Плоскость нужна только в редакторе.
+const wallPickPlane = new THREE.PlaneGeometry(1, 1);
+const wallPickMaterial = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+
 function spawn(type, p, delay = 0) {
   const obj = buildModel(type);
+  if (type.pickWallArea) {
+    const target = new THREE.Mesh(wallPickPlane, wallPickMaterial);
+    target.scale.set(type.w, type.h, 1);
+    obj.add(target);
+  }
   const item = {
     uid: ++uidCounter, type, surface: p.surface, a: p.a, b: p.b, rot: p.rot, obj,
     target: new THREE.Vector3(), targetRot: 0,
@@ -493,6 +507,7 @@ function loadState() {
   if (!placementsList.length) return;
   let skipped = 0;
   placementsList.forEach((p, index) => {
+    if (retired.has(p.code)) return;
     const type = typeByCode.get(p.code);
     if (!type) {
       // Сайт ещё не знает этот предмет - оставим его в коде как есть
@@ -588,7 +603,7 @@ function renderCollection(thumbs) {
   }
   const shown = [];
   for (const { id, title, test } of SECTIONS) {
-    const items = types.filter(test);
+    const items = types.filter(test).sort((a, b) => rarityOrder.indexOf(a.rarity) - rarityOrder.indexOf(b.rarity));
     if (!items.length) continue;
     shown.push(id);
     const tab = document.createElement('button');

@@ -244,7 +244,7 @@ function build(code, themeName = null) {
 // лучше, чтобы и вокруг было свободно - особенно спереди и по бокам
 // (на экране «бока» клетки - это соседи по диагонали a+1,b-1 и a-1,b+1)
 const AROUND = [[1, 1, 3], [1, 0, 2], [0, 1, 2], [1, -1, 2], [-1, 1, 2], [-1, 0, 0.5], [0, -1, 0.5], [-1, -1, 0.3]];
-function findCell(layout) {
+function figurePosition(layout) {
   const probe = { surface: 'floor', w: 1, d: 1, height: 1, name: '' };
   const free = (a, b) => a < 0 || b < 0 || a >= S || b >= S || layout.check(probe, { surface: 'floor', a, b, rot: 0 }).ok;
   let best = null;
@@ -256,7 +256,8 @@ function findCell(layout) {
       if (!best || score < best.score) best = { a, b, score };
     }
   }
-  return best;
+  if (best) return new THREE.Vector3(best.a + 0.5, 0, best.b + 0.5);
+  return new THREE.Vector3(S * 0.6, 0, S * 0.6);
 }
 
 // Средний цвет кусочка кадра - чтобы бокс в виджете перекрасился
@@ -310,9 +311,8 @@ function lookFromCode(code) {
   return kit.wardrobe.lookFromCodes(codes);
 }
 
-// Коробка, в которую влезает фигурка с любым головным убором: картинки
-// всех игроков одного размера, а ноги всегда в одной и той же точке
-const FIGURE_BOX = { r: 0.55, top: 2.5 };
+// Кадр для четырёх сторон и сна. Для крыльев оставляем больше места по бокам.
+const FIGURE_BOX = { r: 0.55, wingR: 0.66, top: 2.5 };
 
 // Рисует объект камерой того же направления, что у комнаты, и в том же
 // масштабе. frame - какую часть мира показать: {center, points}
@@ -357,7 +357,8 @@ const SPRITE_DETAIL = 2;
 function figureSprites(look, at) {
   const model = kit.buildFigure(kit.wardrobe, look);
   model.position.copy(at);
-  const points = boxPoints(at, FIGURE_BOX.r, -0.02, FIGURE_BOX.top);
+  const r = model.userData.wings?.length ? FIGURE_BOX.wingR : FIGURE_BOX.r;
+  const points = boxPoints(at, r, -0.02, FIGURE_BOX.top);
   const result = {};
   for (const [side, angle] of Object.entries(kit.FACING)) {
     model.rotation.y = angle;
@@ -438,8 +439,7 @@ function prepare(message) {
     prepareShop(message, layout, colors);
     return;
   }
-  const cell = findCell(layout);
-  const at = cell ? new THREE.Vector3(cell.a + 0.5, 0, cell.b + 0.5) : new THREE.Vector3(S * 0.6, 0, S * 0.6);
+  const at = figurePosition(layout);
   let sprites = null;
   const look = lookFromCode(message.look);
   if (look) {
@@ -1297,9 +1297,8 @@ if (embedded) {
   placeCamera();
   const look = params.has('l') ? lookFromCode(params.get('l')) : null;
   if (look) {
-    const cell = findCell(layout);
     figure = kit.buildFigure(kit.wardrobe, look);
-    figure.position.set(cell.a + 0.5, 0, cell.b + 0.5);
+    figure.position.copy(figurePosition(layout));
     figure.rotation.y = kit.FACING.down;
     scene.add(figure);
   }

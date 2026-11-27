@@ -652,19 +652,24 @@ function rug_cloud(g, t) {
 // Вывеска «Лавка» с сердечком на двух верёвочках
 function sign_light(g, t) {
   const W = t.w - 0.2;
-  const art = canvasMaterial(512, 220, (ctx, w, h) => {
+  const art = canvasMaterial(640, 192, (ctx, w, h) => {
     ctx.fillStyle = '#fff3e2';
     roundRect(ctx, 6, 6, w - 12, h - 12, 46);
     ctx.fill();
     ctx.lineWidth = 12;
     ctx.strokeStyle = '#f5a3bb';
     ctx.stroke();
+    ctx.fillStyle = '#fde2dd';
+    ctx.beginPath(); ctx.arc(94, h / 2, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#e797aa';
+    ctx.stroke();
+    drawHeart(ctx, 94, h / 2, 70, '#df708e');
     ctx.fillStyle = '#9a5a3c';
-    ctx.font = "800 104px 'Rubik', 'Segoe UI', sans-serif";
+    ctx.font = "800 102px 'Rubik', 'Segoe UI', sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('ЛАВКА', w / 2 + 30, h / 2 + 6);
-    drawHeart(ctx, 72, h / 2, 76, '#e0718f');
+    ctx.fillText('ЛАВКА', 392, h / 2 + 6, 394);
   });
   box(g, W, 0.58, 0.06, mat(L.wood), 0, -0.12, 0.05, 0.03);
   place(g, new THREE.PlaneGeometry(W - 0.06, 0.52), art, 0, -0.12, 0.085);
@@ -859,11 +864,13 @@ function rug_stars(g, t) {
       drawStar(ctx, w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, 6 + random() * 9, i % 3 ? '#e9d28f' : '#b9a0ff');
     }
   }, { rough: 1 });
-  const rugMesh = place(g, new THREE.CircleGeometry(r, 48), art, 0, 0.02, 0);
-  rugMesh.rotation.x = -Math.PI / 2;
-  rugMesh.castShadow = false;
-  const base = cylinder(g, r, r, 0.02, mat(0x1a1830, { rough: 1 }), 0, 0.01, 0, 48);
-  base.castShadow = false;
+  const top = place(g, new THREE.CircleGeometry(r, 48), art, 0, 0.02, 0);
+  top.rotation.x = -Math.PI / 2;
+  top.castShadow = false;
+  // У канта только боковая поверхность. Верх ковра целиком занимает рисунок.
+  const rim = place(g, new THREE.CylinderGeometry(r, r, 0.02, 48, 1, true),
+    mat(0x1a1830, { rough: 1 }), 0, 0.01, 0);
+  rim.castShadow = false;
 }
 
 // Вывеска с луной: тёмная доска в золотой рамке
@@ -1660,19 +1667,6 @@ function painting(g, t) {
   place(g, new THREE.PlaneGeometry(W, H), art, 0, 0, 0.062);
 }
 
-// Круглое зеркало в деревянной раме
-function mirror_round(g) {
-  const rim = torus(g, 0.34, 0.05, mat(C.woodLight), 0, 0, 0.05);
-  rim.castShadow = true;
-  const mirror = cylinder(g, 0.33, 0.33, 0.02, mat(0xcfe0ea, { metal: 0.9, rough: 0.08 }), 0, 0, 0.04, 32);
-  mirror.rotation.x = Math.PI / 2;
-  const shine = place(g, new THREE.PlaneGeometry(0.05, 0.4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }), -0.08, 0.05, 0.052);
-  shine.rotation.z = -0.6;
-  const shine2 = place(g, new THREE.PlaneGeometry(0.025, 0.25), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 }), 0.02, 0.0, 0.052);
-  shine2.rotation.z = -0.6;
-  sphere(g, 0.025, mat(P.brass, { metal: 0.6, rough: 0.3 }), 0, 0.4, 0.04, 8);
-}
-
 // Неоновое сердце на прозрачной пластине
 let heartCurve = null;
 function neon_heart(g) {
@@ -1776,26 +1770,45 @@ function onair(g, t) {
   lightPool(g, 0xff2a44, 2.2, 0, 0, 0.012, 0.22, 0);
 }
 
-// Полка с кубками: золото, серебро, бронза
+// Кубки с открытыми чашами, фигурными ручками и медалями на пьедесталах.
 function trophy_shelf(g, t) {
-  const W = t.w - 0.1;
-  box(g, W, 0.06, 0.3, mat(C.woodDark), 0, -0.32, 0.15, 0.015);
-  for (const sx of [-1, 1]) box(g, 0.04, 0.16, 0.04, mat(C.metal), sx * (W / 2 - 0.2), -0.42, 0.04);
-  const trophy = (x, k, color) => {
-    const metal = mat(color, { metal: 0.85, rough: 0.25 });
-    const y = -0.29;
-    box(g, 0.16 * k, 0.07 * k, 0.16 * k, mat(0x2b2e36), x, y + 0.035 * k, 0.15, 0.01);
-    cylinder(g, 0.02 * k, 0.04 * k, 0.12 * k, metal, x, y + 0.13 * k, 0.15, 10);
-    cylinder(g, 0.11 * k, 0.04 * k, 0.18 * k, metal, x, y + 0.28 * k, 0.15, 16);
-    for (const sx of [-1, 1]) {
-      const handle = torus(g, 0.045 * k, 0.011 * k, metal, x + sx * 0.11 * k, y + 0.3 * k, 0.15, Math.PI);
-      handle.rotation.z = -sx * Math.PI / 2;
+  const W = t.w - 0.08;
+  const enamel = mat(0x224b66, { rough: 0.34 });
+  const brass = mat(0xffc861, { metal: 0.35, rough: 0.27 });
+  box(g, W, 0.085, 0.49, mat(0x8c4d31), 0, -0.34, 0.245, 0.024);
+  box(g, W - 0.025, 0.018, 0.485, brass, 0, -0.351, 0.251, 0.008);
+  for (const side of [-1, 1]) {
+    const x = side * (W / 2 - 0.17);
+    slat(g, [x, -0.47, 0.035], [x, -0.368, 0.32], 0.055, 0.045, brass);
+  }
+  const trophy = (x, scale, podium, color, ribbon, facets) => {
+    const cup = new THREE.Group();
+    cup.position.set(x, -0.298, 0.245);
+    cup.scale.setScalar(scale);
+    g.add(cup);
+    const metal = mat(color, { metal: 0.35, rough: 0.28 });
+    box(cup, 0.266, podium, 0.248, enamel, 0, podium / 2, 0, 0.018);
+    box(cup, 0.27, 0.021, 0.252, metal, 0, podium - 0.006, 0, 0.008);
+    box(cup, 0.118, 0.039, 0.009, metal, 0, podium * 0.47, 0.125, 0.005);
+    const bowl = new THREE.Group();
+    bowl.position.y = podium;
+    cup.add(bowl);
+    lathe(bowl, [[0, 0], [0.09, 0], [0.093, 0.018], [0.077, 0.035], [0.034, 0.053],
+      [0.023, 0.104], [0.039, 0.13], [0.048, 0.151], [0.095, 0.176], [0.131, 0.212],
+      [0.156, 0.259], [0.165, 0.327], [0.174, 0.34], [0.174, 0.352], [0.159, 0.352],
+      [0.148, 0.305], [0.135, 0.257], [0.105, 0.211], [0.061, 0.179], [0, 0.172]],
+    metal, 0, 0, 0, facets);
+    lathe(bowl, [[0.153, 0.248], [0.163, 0.27], [0.165, 0.286]], mat(ribbon, { rough: 0.32 }), 0, 0, 0, facets);
+    for (const side of [-1, 1]) {
+      const handle = [[0.156, 0.311], [0.204, 0.343], [0.239, 0.326], [0.24, 0.295],
+        [0.225, 0.261], [0.184, 0.22], [0.12, 0.204]];
+      tube(bowl, handle.map(([r, y]) => [side * r, y, 0]), 0.014, metal, { segments: 16, radial: 6 });
     }
+    star(bowl, 0.068, brass, 0, 0.266, 0.162);
   };
-  trophy(0, 1.25, 0xffc93c);
-  trophy(-0.5, 0.95, 0xc9d1dc);
-  trophy(0.5, 0.85, 0xd08a4a);
-  glow(g, 0xffd86b, 1.2, 0, -0.02, 0.24, 0.25);
+  trophy(-0.59, 1.12, 0.12, 0xd5e8fb, 0x3c79b9, 24);
+  trophy(0, 1.39, 0.16, 0xffbf36, 0xbd334a, 32);
+  trophy(0.59, 1.01, 0.1, 0xe18b58, 0x2b847d, 12);
 }
 
 // Карта сокровищ: пергамент, остров, пунктир и крестик
@@ -3082,79 +3095,52 @@ function star_garland(g, t) {
   lights.forEach(([x, y, z], i) => { if (i % 2 === 0) glow(g, 0xffcf70, 0.28, x, y, z + 0.03, 0.5); });
 }
 
-// Витраж: стрельчатое окно в тёмной раме, стёклышки разных цветов в
-// свинцовых прожилках, наверху - роза. Светится, будто за ним день
-function stained_glass(g) {
-  const X = 0.35, spring = 0.194, R = 0.7, bottom = -0.8;
-  // Арка из двух дуг: центр каждой - в пяте другой
-  const arch = (path, r, low) => {
-    const half = r - X, top = Math.acos(X / r);
-    path.moveTo(-half, low);
-    path.lineTo(half, low);
-    path.lineTo(half, spring);
-    path.absarc(-X, spring, r, 0, top, false);
-    path.absarc(X, spring, r, Math.PI - top, Math.PI, false);
-    path.lineTo(-half, low);
+// Карточки строятся синхронно и только один раз: обе картинки нужны до первого buildModel.
+const [stainedGlassTexture, lenivkaAtlas] = await Promise.all(
+  ['stained-glass.webp', 'lenivka-collection.webp'].map((name) =>
+    new THREE.TextureLoader().loadAsync(new URL(name, import.meta.url).href).catch(() => null)),
+);
+if (stainedGlassTexture) {
+  stainedGlassTexture.colorSpace = THREE.SRGBColorSpace;
+  stainedGlassTexture.anisotropy = 4;
+}
+const stainedGlassMaterial = new THREE.MeshStandardMaterial({
+  map: stainedGlassTexture, color: 0x909090, emissiveMap: stainedGlassTexture,
+  emissive: stainedGlassTexture ? 0xffffff : 0x7f6547, emissiveIntensity: 0.9, roughness: 0.25,
+});
+
+// Витраж: рисунок лежит на стекле той же стрельчатой формы, что и проём рамы.
+function stained_glass(g, t) {
+  const { width, height } = stainedGlassTexture?.image ?? { width: 441, height: 591 };
+  // Оставляем место для рамы с подоконником. Одинаковый масштаб по обеим осям
+  // сохраняет пропорции и всю высоту рисунка за вычетом каймы самого оригинала.
+  const inset = 8, imageW = width - 2 * inset, imageH = height - 2 * inset;
+  const pixelsPerUnit = Math.max(imageW / (t.w - 0.28), imageH / (t.h - 0.28));
+  const halfW = imageW / (2 * pixelsPerUnit), top = imageH / (2 * pixelsPerUnit), bottom = -top;
+  const spring = 0.24 * top, rise = (top - spring) / Math.sin(Math.PI / 3);
+  const arch = (path, border = 0) => {
+    const rx = 2 * halfW + border, ry = rise + border, angle = Math.acos(halfW / rx);
+    path.moveTo(-halfW - border, bottom - border);
+    path.lineTo(halfW + border, bottom - border);
+    path.lineTo(halfW + border, spring);
+    path.absellipse(-halfW, spring, rx, ry, 0, angle, false);
+    path.absellipse(halfW, spring, rx, ry, Math.PI - angle, Math.PI, false);
+    path.closePath();
     return path;
   };
-  const outline = arch(new THREE.Shape(), R + 0.075, bottom - 0.075);
-  outline.holes.push(arch(new THREE.Path(), R, bottom));
+  const outline = arch(new THREE.Shape(), 0.075);
+  outline.holes.push(arch(new THREE.Path()));
   place(g, new THREE.ExtrudeGeometry(outline, { depth: 0.06, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 18 }),
     mat(0x3d3340, { rough: 0.6 }), 0, 0, 0.014);
-  box(g, 0.98, 0.06, 0.16, mat(0xcfc6b8, { rough: 0.9 }), 0, bottom - 0.105, 0.08, 0.02);
-  const art = paintedMaterial('stained-glass', 224, 512, (ctx, w, h) => {
-    const k = w / (2 * X);
-    const inside = (x, y) => y >= bottom && Math.abs(x) <= X
-      && (y <= spring || (Math.hypot(x + X, y - spring) <= R && Math.hypot(x - X, y - spring) <= R));
-    // Кусочки стекла - ячейки вокруг точек, зеркальных относительно середины:
-    // узор симметричный, как у настоящего витража
-    const random = seeded(71);
-    const palette = [[200, 40, 60], [46, 95, 191], [47, 158, 90], [240, 180, 41], [122, 63, 184], [56, 182, 201], [232, 114, 42], [90, 143, 224]];
-    const seeds = [];
-    for (let i = 0; i < 15; i++) {
-      const x = 0.04 + random() * (X - 0.04), y = bottom + random() * 1.6, color = palette[Math.floor(random() * palette.length)];
-      seeds.push([x, y, color], [-x, y, color]);
-    }
-    for (let i = 0; i < 5; i++) seeds.push([0, bottom + 0.1 + i * 0.36, palette[(i * 3) % palette.length]]);
-    const image = ctx.createImageData(w, h);
-    for (let py = 0; py < h; py++) {
-      for (let px = 0; px < w; px++) {
-        const x = (px + 0.5) / k - X, y = 0.8 - (py + 0.5) / k;
-        const i = (py * w + px) * 4;
-        if (!inside(x, y)) continue;
-        let best = Infinity, second = Infinity, color = null;
-        for (const [sx, sy, c] of seeds) {
-          const d = Math.hypot(x - sx, y - sy);
-          if (d < best) { second = best; best = d; color = c; } else if (d < second) second = d;
-        }
-        const light = 0.82 + 0.3 * Math.max(0, 1 - Math.hypot(x, y - 0.2) / 0.9) - 0.12 * ((best / 0.25) ** 2);
-        const c = second - best < 0.014 ? [36, 33, 42] : color.map((v) => Math.min(255, v * light + 18));
-        image.data.set([c[0], c[1], c[2], 255], i);
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-    // Роза наверху: синий круг, лепестки рубином и янтарём
-    const cx = X * k, cy = (0.8 - 0.36) * k, r = 0.19 * k;
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#24212a';
-    ctx.fillStyle = '#2e5fbf';
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      ctx.fillStyle = i % 2 ? '#f0b429' : '#d0283e';
-      ctx.beginPath();
-      ctx.ellipse(cx + Math.cos(a) * r * 0.52, cy + Math.sin(a) * r * 0.52, r * 0.42, r * 0.2, a, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
-    }
-    ctx.fillStyle = '#f8e7a6';
-    ctx.beginPath(); ctx.arc(cx, cy, r * 0.24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }, { emissive: true, rough: 0.25 });
-  art.emissiveIntensity = 0.9;
-  // Углы над аркой прозрачные - их пиксели отбрасываются, иначе они
-  // заслоняли бы свет на стене за витражом
-  art.alphaTest = 0.5;
-  art.transparent = false;
-  place(g, new THREE.PlaneGeometry(2 * X, 1.6), art, 0, 0, 0.03).castShadow = false;
+  box(g, 2 * halfW + 0.28, 0.06, 0.16, mat(0xcfc6b8, { rough: 0.9 }), 0, bottom - 0.105, 0.08, 0.02);
+
+  const pane = new THREE.ShapeGeometry(arch(new THREE.Shape()), 18);
+  const uv = pane.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    const x = uv.getX(i), y = uv.getY(i);
+    uv.setXY(i, 0.5 + x * pixelsPerUnit / width, 1 - (inset + (top - y) * pixelsPerUnit) / height);
+  }
+  place(g, pane, stainedGlassMaterial, 0, 0, 0.03).castShadow = false;
   glow(g, 0xffd08a, 1.6, 0, 0.15, 0.25, 0.2);
   lightPool(g, 0xffc27a, 2.4, 0, 0, 0.012, 0.15, 0);
 }
@@ -3637,6 +3623,98 @@ function car_shelf(g, t) {
   instanced(g, unitShape('rounded'), mat(0xffffff, { rough: 0.35, metal: 0.15 }), bodies, bodyColors);
   instanced(g, unitShape('rounded'), mat(0x2b3a55, { rough: 0.15, metal: 0.3 }), windows);
   instanced(g, unitShape('wheel'), mat(0x1f2026, { rough: 0.8 }), wheels);
+}
+
+// Оригиналы из ленбокса задают рисунок и силуэт каждой фигурки.
+// Все 15 вариантов лежат в одном атласе в порядке витрины, слева направо.
+let collectionFigures = null;
+const collectionX = (col) => (col - 2) * 0.381;
+const collectionShelfY = (row) => 0.35 - row * 0.659;
+function lenivkaFigures() {
+  if (!lenivkaAtlas || collectionFigures) return collectionFigures;
+  lenivkaAtlas.colorSpace = THREE.SRGBColorSpace;
+  lenivkaAtlas.anisotropy = 4;
+  const sheet = document.createElement('canvas');
+  sheet.width = lenivkaAtlas.image.width;
+  sheet.height = lenivkaAtlas.image.height;
+  const ctx = sheet.getContext('2d');
+  ctx.drawImage(lenivkaAtlas.image, 0, 0);
+  const pixels = ctx.getImageData(0, 0, sheet.width, sheet.height).data;
+  const cellW = sheet.width / 5, cellH = sheet.height / 3, step = 4;
+  const nx = cellW / step, ny = cellH / step;
+  // Расстояние до ближайшего края: обе стороны тонких ушей, пальцев и нимбов
+  // сходятся в одном контуре. У широких частей тела остаётся округлая середина.
+  const width = sheet.width;
+  const distance = new Float32Array(width * sheet.height);
+  for (let i = 0; i < distance.length; i++) distance[i] = pixels[4 * i + 3] > 95 ? 60 : 0;
+  for (let i = width; i < distance.length - 1; i++) {
+    if (distance[i]) distance[i] = Math.min(distance[i], 1 + distance[i - 1], 1 + distance[i - width],
+      Math.SQRT2 + distance[i - width - 1], Math.SQRT2 + distance[i - width + 1]);
+  }
+  for (let i = distance.length - width - 2; i > 0; i--) {
+    if (distance[i]) distance[i] = Math.min(distance[i], 1 + distance[i + 1], 1 + distance[i + width],
+      Math.SQRT2 + distance[i + width - 1], Math.SQRT2 + distance[i + width + 1]);
+  }
+  const positions = [], uvs = [], indices = [];
+  for (let i = 0; i < 15; i++) {
+    const col = i % 5, row = Math.floor(i / 5);
+    const left = col * cellW, top = row * cellH;
+    const opaque = (x, y) => x >= 0 && x < cellW && y >= 0 && y < cellH &&
+      pixels[((top + y) * sheet.width + left + x) * 4 + 3] > 70;
+    const vertices = new Int32Array((nx + 1) * (ny + 1)).fill(-1);
+    const vertex = (gx, gy) => {
+      const at = gy * (nx + 1) + gx;
+      if (vertices[at] !== -1) return vertices[at];
+      const x = gx * step, y = gy * step;
+      const inset = distance[(top + y) * width + left + x] || 0;
+      const depth = 0.038 * THREE.MathUtils.smoothstep(inset, 3, 30);
+      const unit = 0.507 / cellH;
+      const px = collectionX(col) + (x - cellW / 2) * unit;
+      const py = collectionShelfY(row) + 0.0555 + (cellH - 2 - y) * unit;
+      const u = (left + x) / sheet.width, v = 1 - (top + y) / sheet.height;
+      vertices[at] = positions.length / 3;
+      positions.push(px, py, 0.175 + depth, px, py, 0.175 - depth);
+      uvs.push(u, v, u, v);
+      return vertices[at];
+    };
+    for (let gy = 0; gy < ny; gy++) {
+      for (let gx = 0; gx < nx; gx++) {
+        let visible = false;
+        for (let y = gy * step; y < (gy + 1) * step && !visible; y++) {
+          for (let x = gx * step; x < (gx + 1) * step; x++) {
+            if (opaque(x, y)) { visible = true; break; }
+          }
+        }
+        if (!visible) continue;
+        const a = vertex(gx, gy), b = vertex(gx + 1, gy);
+        const c = vertex(gx, gy + 1), d = vertex(gx + 1, gy + 1);
+        indices.push(a, c, b, b, c, d, a + 1, b + 1, c + 1, b + 1, d + 1, c + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  // В рисунках уже есть свет и тени. Мягкая подсветка сохраняет детали лиц
+  // даже на стене, повёрнутой от основного света комнаты.
+  const material = new THREE.MeshStandardMaterial({ map: lenivkaAtlas, color: 0xc0c0c0, emissiveMap: lenivkaAtlas,
+    emissive: 0x909090, alphaTest: 0.39, roughness: 0.94 });
+  collectionFigures = { geometry, material };
+  return collectionFigures;
+}
+
+function lenivka_collection(g, t) {
+  const bases = [];
+  for (let row = 0; row < 3; row++) {
+    const y = collectionShelfY(row);
+    box(g, t.w - 0.045, 0.057, 0.281, mat(0xc6c5d5), 0, y, 0.1405, 0.014);
+    for (let col = 0; col < 5; col++) bases.push(pose(collectionX(col), y + 0.042, 0.175, 0, 0, 0, 0.115, 0.027, 0.088));
+  }
+  instanced(g, unitShape('wheel'), mat(0xf6f5fa, { rough: 0.52 }), bases);
+  const figures = lenivkaFigures();
+  if (figures) place(g, figures.geometry, figures.material, 0, 0, 0).receiveShadow = false;
 }
 
 // Подвесное растение (по фото стримера): на кованом кронштейне висит горшок
@@ -4388,45 +4466,60 @@ function apple_tree(g) {
   }, { emissive: true, rough: 0.4 }), 0, 0, 0.021);
 }
 
-// Ночник-Солнце (отсылка к OneShot): огромная лампочка на деревянной
-// подставке стоит на сундуке и светит тёплым светом
+// Солнце из OneShot: круглая янтарная колба с витой светящейся нитью.
 function sun_lamp(g) {
-  const W = 0.86, Dp = 0.6, H = 0.5;
-  const wood = mat(0x9c6b47), groove = mat(0x6e4a33), iron = mat(0x3b3f48, { metal: 0.5, rough: 0.45 });
-  const brass = mat(P.brass, { metal: 0.6, rough: 0.3 });
-  // Сундук: доски, кованые полосы, замок
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.08, 0.05, 0.08, iron, sx * (W / 2 - 0.06), 0.025, sz * (Dp / 2 - 0.06), 0.01);
-  box(g, W, H - 0.12, Dp, wood, 0, 0.05 + (H - 0.12) / 2, 0, 0.03);
-  for (const y of [0.18, 0.3]) box(g, W + 0.004, 0.012, Dp + 0.004, groove, 0, y, 0, 0.004);
-  box(g, W + 0.04, 0.12, Dp + 0.04, wood, 0, H - 0.04, 0, 0.035);
-  for (const sx of [-1, 1]) {
-    box(g, 0.06, H - 0.1, Dp + 0.02, iron, sx * 0.28, 0.05 + (H - 0.1) / 2, 0, 0.01);
-    box(g, 0.065, 0.13, Dp + 0.05, iron, sx * 0.28, H - 0.04, 0, 0.015);
+  const socket = mat(0xac7963, { metal: 0.5, rough: 0.38 });
+  const rim = mat(0xffecd3, { emissive: 0xffd6a1, glow: 0.38, metal: 0.3, rough: 0.35 });
+  lathe(g, [[0.001, 0], [0.15, 0], [0.194, 0.045], [0.198, 0.22], [0.181, 0.238]], socket, 0, 0, 0, 48);
+  for (const y of [0.062, 0.144, 0.223]) torus(g, 0.195, 0.013, rim, 0, y, 0).rotation.x = Math.PI / 2;
+
+  // Шар с коротким сужением к цоколю. Через стекло видны петли нити.
+  const profile = [[0.18, 0.218], [0.185, 0.25], [0.215, 0.274]];
+  const r = 0.46, cy = 0.68;
+  for (let i = 0; i <= 30; i++) {
+    const angle = -1.05 + (Math.PI / 2 + 1.05) * i / 30;
+    profile.push([r * Math.cos(angle), cy + r * Math.sin(angle)]);
   }
-  box(g, 0.13, 0.15, 0.024, brass, 0, H - 0.1, Dp / 2 + 0.02, 0.02);
-  box(g, 0.024, 0.05, 0.01, mat(0x1d1f26), 0, H - 0.11, Dp / 2 + 0.034, 0.004);
-  // Подставка и цоколь
-  const top = H + 0.02;
-  cylinder(g, 0.2, 0.22, 0.06, mat(C.woodDark), 0, top + 0.03, 0, 24);
-  cylinder(g, 0.08, 0.1, 0.09, mat(C.woodDark), 0, top + 0.1, 0, 16);
-  const chrome = mat(0xd8dde4, { metal: 0.75, rough: 0.3 });
-  cylinder(g, 0.115, 0.1, 0.16, chrome, 0, top + 0.22, 0, 20);
-  for (let i = 0; i < 4; i++) torus(g, 0.113, 0.01, chrome, 0, top + 0.16 + i * 0.035, 0).rotation.x = Math.PI / 2;
-  // Лампочка: колба светится, внутри - спираль на двух проволочках
-  const y0 = top + 0.3;
-  const bulb = lathe(g, [[0.1, 0], [0.11, 0.05], [0.13, 0.11], [0.18, 0.2], [0.26, 0.31], [0.33, 0.44], [0.36, 0.57], [0.35, 0.7], [0.3, 0.81], [0.21, 0.89], [0.11, 0.935], [0.001, 0.95]],
-    new THREE.MeshStandardMaterial({ color: 0xffe680, emissive: 0xffb52a, emissiveIntensity: 0.85, roughness: 0.15, transparent: true, opacity: 0.82 }), 0, y0, 0, 32);
-  bulb.castShadow = false;
-  const wire = mat(0x9aa1ad, { metal: 0.7, rough: 0.3 });
-  for (const sx of [-1, 1]) rod(g, [sx * 0.05, y0 + 0.02, 0], [sx * 0.08, y0 + 0.5, 0], 0.006, wire, 4);
-  const coil = [];
-  for (let i = 0; i <= 12; i++) coil.push([-0.08 + (0.16 * i) / 12, y0 + 0.5 + (i % 2 ? 0.04 : 0), 0]);
-  tube(g, coil, 0.009, mat(0xfff8e0, { emissive: 0xffe39a, glow: 3 }), { segments: 48, radial: 5 }).castShadow = false;
-  sphere(g, 0.2, mat(0xfff0a0, { emissive: 0xffc23a, glow: 1.5 }), 0, y0 + 0.56, 0, 20).castShadow = false;
-  glow(g, 0xffc24a, 2.2, 0, y0 + 0.55, 0, 0.6);
-  glow(g, 0xfff0a0, 1.0, 0, y0 + 0.55, 0.1, 0.55);
-  lightPool(g, 0xffb84a, 2.6, 0, 0.012, 0, 0.42);
-  lightPool(g, 0xffd27a, 1.1, 0, H + 0.025, 0, 0.3);
+  const amber = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `
+      varying vec3 vNormal;
+      void main() {
+        vNormal = normalMatrix * normal;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 vNormal;
+      void main() {
+        float edge = 1.0 - abs(normalize(vNormal).z);
+        float rim = smoothstep(0.70, 0.94, edge);
+        vec3 sun = mix(vec3(1.0, 0.86, 0.025), vec3(0.92, 0.42, 0.038), smoothstep(0.08, 0.8, edge));
+        gl_FragColor = vec4(mix(sun, vec3(1.0, 0.94, 0.76), rim), 0.93 + 0.07 * rim);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const globe = lathe(g, profile, amber, 0, 0, 0, 56);
+  globe.castShadow = globe.receiveShadow = false;
+  globe.renderOrder = 1;
+
+  const filament = new THREE.Group();
+  filament.rotation.y = Math.PI / 4;
+  g.add(filament);
+  const hot = new THREE.MeshBasicMaterial({ color: 0xfffaed, toneMapped: false, transparent: true, depthWrite: false });
+  const thread = tube(filament, [
+    [-0.105, 0.22, 0], [-0.12, 0.34, 0.05], [-0.225, 0.46, 0.08], [-0.263, 0.59, 0.075],
+    [-0.23, 0.665, 0.05], [-0.162, 0.658, 0.04], [-0.097, 0.59, 0.048], [-0.10, 0.54, 0.055],
+    [-0.148, 0.57, 0.055], [-0.162, 0.65, 0.035], [-0.10, 0.723, 0.012], [0, 0.74, -0.01],
+    [0.09, 0.684, 0.015], [0.111, 0.583, 0.044], [0.08, 0.552, 0.054], [0.072, 0.603, 0.054],
+    [0.136, 0.669, 0.037], [0.209, 0.679, 0.052], [0.25, 0.617, 0.075],
+    [0.231, 0.49, 0.085], [0.128, 0.351, 0.055], [0.11, 0.22, 0],
+  ], 0.014, hot, { segments: 110, radial: 7 });
+  thread.castShadow = false;
+  thread.renderOrder = 2;
+  const halo = glow(g, 0xffb247, 1.65, 0, cy, 0, 0.72);
+  halo.material.blending = THREE.NormalBlending;
+  halo.renderOrder = 0;
+  lightPool(g, 0xffc357, 1.45, 0, 0.006, 0, 0.3);
 }
 
 // Неоновая пальма (отсылка к Hotline Miami): розовый ствол-лесенка,
@@ -4513,52 +4606,45 @@ function life_crystal(g) {
   lightPool(g, 0x3fbfff, 1.0, 0, -0.278, 0.22, 0.35);
 }
 
-// Золотой конный лучник на скаку - силуэт для знамени
-function drawHorseArcher(ctx, x0, y0, s, color) {
+// Силуэт с референса: конь скачет влево, всадник развёрнут с луком вправо.
+// Координаты контура сохранены в пропорциях рисунка.
+function drawHorseArcher(ctx, x, y, scale, color) {
   ctx.save();
-  ctx.translate(x0, y0);
-  ctx.scale(s, s);
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.translate(-148, -314);
   ctx.fillStyle = ctx.strokeStyle = color;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  const line = (width, ...points) => {
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(...points[0]);
-    for (const p of points.slice(1)) ctx.lineTo(...p);
-    ctx.stroke();
-  };
-  const oval = (x, y, rx, ry, turn = 0) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2); ctx.fill(); };
-  const spike = (...points) => { ctx.beginPath(); ctx.moveTo(...points[0]); for (const p of points.slice(1)) ctx.lineTo(...p); ctx.fill(); };
-  // Конь
-  oval(95, 88, 44, 18, -0.05);
-  oval(60, 84, 20, 19);
-  oval(127, 86, 18, 17);
-  line(20, [126, 80], [150, 48]);
-  oval(160, 45, 18, 9, 0.6);
-  spike([146, 36], [150, 22], [156, 34]);
-  line(9, [48, 76], [30, 80], [16, 96]);
-  line(5, [30, 80], [12, 88]);
-  line(8, [130, 96], [152, 106], [172, 100]);
-  line(7, [122, 99], [140, 114], [157, 120]);
-  line(8, [64, 98], [44, 108], [22, 112]);
-  line(7, [72, 100], [58, 116], [44, 128]);
-  // Всадник: тянет тетиву, лук - вперёд
-  line(8, [92, 72], [104, 86], [100, 100]);
-  line(14, [93, 70], [100, 44]);
-  oval(104, 31, 8, 8);
-  spike([98, 26], [104, 14], [110, 26]);
-  line(5, [102, 46], [146, 40]);
-  line(5, [99, 47], [92, 42], [100, 37]);
-  ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(122, 40, 26, -1.15, 1.15); ctx.stroke();
-  line(1.5, [132.7, 16.3], [100, 37], [132.7, 63.7]);
-  line(2, [98, 37], [162, 38]);
-  spike([168, 38], [158, 33], [158, 43]);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const horse = new Path2D(`
+    M 43 286 Q 49 268 63 256 L 69 247 L 73 258 L 80 252 L 81 261
+    Q 96 266 110 288 Q 118 302 125 284 L 121 269 L 117 261 L 99 262
+    Q 95 258 98 251 Q 105 247 119 245 Q 119 235 125 226 Q 129 217 136 222
+    Q 142 225 146 236 L 150 238 L 151 242 L 195 241 Q 200 241 201 246
+    Q 201 251 197 253 L 162 255 Q 150 266 159 285 Q 163 291 175 292
+    Q 194 295 210 309 Q 229 293 244 302 Q 257 312 254 328 L 257 341
+    L 250 338 L 248 344 L 241 337 L 237 339 Q 235 326 228 317
+    Q 221 310 215 319 L 211 347 Q 222 362 223 383 Q 222 392 230 396
+    L 238 401 L 232 406 L 220 403 Q 215 401 215 393 L 210 375 L 204 369
+    Q 201 377 192 382 L 181 390 L 174 401 L 172 414 L 165 416 L 165 407
+    Q 166 398 173 389 L 185 374 Q 180 360 174 348 L 169 346 L 163 351
+    L 159 361 L 148 370 L 139 372 L 142 365 L 146 358 Q 134 361 124 359
+    L 117 370 Q 118 384 130 401 L 144 417 L 150 421 L 150 431 L 143 427
+    L 137 418 L 121 402 L 106 383 L 102 379 L 99 386 L 106 397 L 119 404
+    L 130 405 L 134 411 L 124 414 L 112 409 L 101 408 L 94 399 L 86 388
+    Q 82 383 86 377 L 92 360 Q 82 341 79 321 L 74 291 L 69 285 L 60 294
+    Q 54 300 46 295 Q 39 293 43 286 Z
+    M 102 373 Q 110 367 117 365 L 112 373 L 110 381 Z`);
+  ctx.fill(horse, 'evenodd');
+  // Изогнутое древко, натянутая тетива и выпущенная вправо стрела.
+  ctx.lineWidth = 3.8;
+  ctx.stroke(new Path2D('M 173 198 C 179 212 202 223 200 245 C 201 262 185 278 174 293'));
+  ctx.lineWidth = 1.8;
+  ctx.stroke(new Path2D('M 173 198 L 140 243 L 174 293 M 138 244 L 209 244'));
+  ctx.fill(new Path2D('M 216 244 L 206 240 L 207 248 Z'));
   ctx.restore();
 }
 
-// Герб с конным лучником (отсылка к Mount & Blade II: Bannerlord): длинное
+// Знамя, покорившее мир (отсылка к Mount & Blade II: Bannerlord): длинное
 // бирюзовое знамя в складках на древке с золотыми навершиями
 function banner(g, t) {
   const W = 0.78, top = t.h / 2 - 0.2, bottom = -t.h / 2 + 0.2, L = top - bottom;
@@ -4569,31 +4655,22 @@ function banner(g, t) {
     position.setZ(i, 0.06 + 0.022 * Math.sin(x * 10 + 0.6) * (0.4 + 0.6 * k) + 0.015 * k);
   }
   cloth.computeVertexNormals();
-  const art = paintedMaterial('banner', 256, 852, (ctx, w, h) => {
-    const base = ctx.createLinearGradient(0, 0, 0, h);
-    base.addColorStop(0, '#1f625d');
-    base.addColorStop(1, '#174b47');
-    ctx.fillStyle = base;
+  const art = paintedMaterial('banner', 512, 1704, (ctx, w, h) => {
+    ctx.fillStyle = '#429081';
     ctx.fillRect(0, 0, w, h);
     const random = seeded(59);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
     for (let i = 0; i < 260; i++) ctx.fillRect(random() * w, random() * h, 1 + random() * 30, 1);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
     for (let i = 0; i < 200; i++) ctx.fillRect(random() * w, random() * h, 1, 1 + random() * 30);
-    ctx.strokeStyle = '#2a1e16';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(7, 7, w - 14, h - 14);
-    ctx.strokeStyle = '#c9a35a';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(20, 20, w - 40, h - 40);
-    drawHorseArcher(ctx, 16, 273, 1.2, '#d1aa62');
+    drawHorseArcher(ctx, w / 2, h / 2, w / 293, '#edc880');
   }, { rough: 0.95 });
   art.side = THREE.DoubleSide;
   art.transparent = false;
   place(g, cloth, art, 0, (top + bottom) / 2, 0);
   // Древко с навершиями и шнур к гвоздику
   const wood = mat(0x4a3426, { rough: 0.6 }), gold = mat(0xd8a84a, { metal: 0.65, rough: 0.3 });
-  cylinder(g, 0.034, 0.034, W + 0.02, mat(0x1d4f4a, { rough: 0.95 }), 0, top - 0.005, 0.06, 14).rotation.z = Math.PI / 2;
+  cylinder(g, 0.034, 0.034, W + 0.02, mat(0x429081, { rough: 0.95 }), 0, top - 0.005, 0.06, 14).rotation.z = Math.PI / 2;
   cylinder(g, 0.022, 0.022, W + 0.22, wood, 0, top + 0.01, 0.06, 10).rotation.z = Math.PI / 2;
   for (const sx of [-1, 1]) {
     sphere(g, 0.035, gold, sx * (W / 2 + 0.11), top + 0.01, 0.06, 12);
@@ -4664,12 +4741,12 @@ function safe(g) {
 
 // Фигурка Ленивки в стиле Minecraft: сидит на подставке, ноги вперёд.
 // Бирюзовые волосы с кошачьими ушками, белое лицо, большие тёмные глаза,
-// жёлтая куртка с фиолетовым воротником, кеды в клетку. Всё - кубики с
+// жёлтая куртка с фиолетовым воротником, белые тапочки. Всё - кубики с
 // пиксельными текстурами, как в самой игре
 const LENIVKA = {
   h: '#2bb7c6', H: '#178695', q: '#22a2b2', L: '#47cbd6', w: '#eeebef', s: '#d9d3dc', k: '#100d14', g: '#1d6a56', m: '#e79a96',
   y: '#e8b52f', Y: '#c98a1f', o: '#a8641a', p: '#6c4ea3', P: '#4a3378', t: '#3fc4b1', T: '#8ff4e3',
-  c: '#f1f0f4', n: '#273671', x: '#131318', d: '#3a3944', i: '#f2d8e2',
+  i: '#f2d8e2',
 };
 function lenivkaBlock(g, key, size, faces, x, y, z) {
   // faces: [+x, -x, +y, -y, +z, -z] - строки пикселей каждой грани
@@ -4689,19 +4766,14 @@ function lenivka_figure(g) {
   const y0 = 0.05, bz = -0.12;
   // Ноги: фиолетовые штаны, чуть врозь
   const pants = [pixRows('p', 7, 3), pixRows('p', 7, 3), pixRows('p', 4, 7), pixRows('P', 4, 7), ['pppp', 'pPPp', 'PPPP'], pixRows('P', 4, 3)];
-  const shoe = {
-    side: ['cccc', 'cnxc', 'cccc', 'dddd'],
-    top: ['cnxc', 'xcnc', 'cccc', 'cccc'],
-    front: ['cnxc', 'xcnc', 'cccc', 'dddd'],
-  };
+  const slipper = mat(0xf7f5f3, { rough: 0.95 });
   for (const s of [-1, 1]) {
     const leg = new THREE.Group();
     leg.position.set(s * 2.1 * p, y0, bz);
     leg.rotation.y = s * 0.14;
     g.add(leg);
     lenivkaBlock(leg, 'leg', [4 * p, 3 * p, 7 * p], pants, 0, 1.5 * p, 3.5 * p);
-    lenivkaBlock(leg, 'shoe', [4.4 * p, 3.8 * p, 3.8 * p], [shoe.side, shoe.side, shoe.top, pixRows('d', 4, 4), shoe.front, shoe.side],
-      0, 1.9 * p, 7.6 * p);
+    box(leg, 4.4 * p, 3.8 * p, 3.8 * p, slipper, 0, 1.9 * p, 7.6 * p, 0);
   }
   // Тело: жёлтая куртка нараспашку, бирюзовая футболка, фиолетовый воротник
   const bodyFront = ['ypppppppy', 'yyppppPyy', 'yYtttttYy', 'yYtttttYy', 'yYtttttYy', 'yYttTttYy', 'yYTTTTTYy', 'ooooooooo'];
@@ -4907,8 +4979,7 @@ function spiked_rug(g, t) {
 }
 
 // Большой гардероб: трёхстворчатый, с резным карнизом и зеркалом на средней
-// дверце. Вещей в нём столько, что дверцы еле закрываются: из щелей торчат
-// рукав и шарф, наверху - коробка и чемодан
+// дверце.
 function grand_wardrobe(g, t) {
   const W = t.w - 0.1, Dp = t.d - 0.14;
   const wood = mat(0x8c5a3a), woodDark = mat(0x5b3824), woodLight = mat(0xa8714b);
@@ -4960,40 +5031,6 @@ function grand_wardrobe(g, t) {
     }
     if (i !== 0) cylinder(g, 0.035, 0.035, 0.05, brass, x - i * (doorW / 2 - 0.1), doorY, front + 0.04, 12).rotation.x = Math.PI / 2;
   }
-  // Из щели между дверцами торчит полосатый рукав, из-под левой - шарф
-  const gap = doorW / 2 + 0.01;
-  const sleeve = new THREE.Group();
-  sleeve.position.set(-gap, doorY + 0.15, front + 0.03);
-  sleeve.rotation.set(0.2, 0.3, -0.5);
-  g.add(sleeve);
-  const stripes = paintedMaterial('wardrobe-sleeve', 64, 128, (ctx, w, h) => {
-    for (let y = 0; y < h; y += 16) {
-      ctx.fillStyle = (y / 16) % 2 ? '#f4efe6' : '#d2463f';
-      ctx.fillRect(0, y, w, 16);
-    }
-  }, { rough: 0.95 });
-  const arm = place(sleeve, new THREE.CylinderGeometry(0.11, 0.12, 0.6, 14), stripes, 0, -0.22, 0.08);
-  arm.rotation.x = 0.45;
-  cylinder(sleeve, 0.125, 0.125, 0.07, mat(0xd2463f, { rough: 0.95 }), 0, -0.5, 0.21, 14).rotation.x = 0.45;
-  // Шарф свисает из щели под левой дверцей
-  const scarf = paintedMaterial('wardrobe-scarf', 64, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#3f8fc0';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#f2d36b';
-    for (let y = 30; y < h; y += 56) ctx.fillRect(0, y, w, 14);
-  }, { rough: 0.95 });
-  const hang = place(g, new THREE.PlaneGeometry(0.2, 0.75), scarf, -gap - 0.18, doorY - doorH / 2 - 0.18, front + 0.05);
-  hang.rotation.set(-0.1, 0.25, 0.06);
-  hang.material.side = THREE.DoubleSide;
-  for (let i = 0; i < 5; i++) {
-    box(g, 0.02, 0.07, 0.01, mat(0xf2d36b, { rough: 1 }), -gap - 0.26 + i * 0.04 + 0.06 * 0.25, doorY - doorH / 2 - 0.58, front + 0.09, 0);
-  }
-  // Наверху: коробки и чемодан
-  box(g, 0.7, 0.32, 0.6, mat(0xd8a35f), -0.85, top + 0.36, -0.05, 0.03);
-  box(g, 0.72, 0.04, 0.62, mat(0xc28b48), -0.85, top + 0.52, -0.05, 0.01);
-  box(g, 0.8, 0.26, 0.5, mat(0x3f6e8f), 0.8, top + 0.33, -0.05, 0.05);
-  box(g, 0.82, 0.04, 0.52, mat(0x2c4f68), 0.8, top + 0.33, -0.05, 0.01);
-  torus(g, 0.08, 0.018, mat(0x2c2f38), 0.8, top + 0.48, -0.05, Math.PI);
 }
 
 // Лестница на второй этаж: ступени вдоль стены поднимаются под самый
@@ -5275,15 +5312,6 @@ function teeth_chest(g) {
     cone(g, big ? 0.04 : 0.028, big ? 0.13 : 0.08, fang, x, top + (big ? 0.06 : 0.035), Dp / 2 - T / 2, 8);
   });
   for (const sx of [-1, 1]) for (const z of [-0.12, 0.06]) cone(g, 0.025, 0.07, fang, sx * (W / 2 - T / 2), top + 0.03, z, 8);
-  // Глазки на передней стенке - и золотой замок под ними
-  for (const sx of [-1, 1]) {
-    const eye = sphere(g, 0.062, fang, sx * 0.17, top - 0.14, Dp / 2 + 0.004, 14);
-    eye.scale.z = 0.45;
-    sphere(g, 0.032, mat(0x1d1a22, { rough: 0.3 }), sx * 0.165, top - 0.15, Dp / 2 + 0.03, 10).scale.z = 0.5;
-    sphere(g, 0.012, mat(0xffffff, { emissive: 0xffffff, glow: 0.6 }), sx * 0.155, top - 0.135, Dp / 2 + 0.045, 6);
-    const brow = box(g, 0.1, 0.022, 0.02, woodDark, sx * 0.17, top - 0.06, Dp / 2 + 0.008, 0.008);
-    brow.rotation.z = sx * 0.32;
-  }
   box(g, 0.12, 0.13, 0.03, gold, 0, y0 + 0.16, Dp / 2 + 0.008, 0.012);
   box(g, 0.026, 0.05, 0.02, mat(0x3a2a14), 0, y0 + 0.15, Dp / 2 + 0.024, 0.006);
   // Крышка на петлях сзади, откинута; по её краю - верхние клыки
@@ -5294,6 +5322,13 @@ function teeth_chest(g) {
   box(lid, W, 0.15, Dp, wood, 0, 0.075, Dp / 2, 0.04);
   box(lid, W - 2 * T, 0.02, Dp - 2 * T, flesh, 0, -0.004, Dp / 2, 0.008);
   for (const x of [-0.24, 0.24]) box(lid, 0.07, 0.158, Dp + 0.012, iron, x, 0.075, Dp / 2, 0.012);
+  // Глаза в торце верхней створки, прямо над верхними клыками.
+  for (const sx of [-1, 1]) {
+    sphere(lid, 0.061, fang, sx * 0.15, 0.073, Dp, 16).scale.z = 0.57;
+    sphere(lid, 0.032, mat(0x211924), sx * 0.145, 0.069, Dp + 0.03, 12).scale.z = 0.55;
+    sphere(lid, 0.011, mat(0xffffff), sx * 0.145 - 0.009, 0.083, Dp + 0.044, 8);
+    box(lid, 0.104, 0.018, 0.024, woodDark, sx * 0.15, 0.134, Dp + 0.004, 0.007).rotation.z = sx * 0.26;
+  }
   [-0.3, -0.18, -0.06, 0.06, 0.18, 0.3].forEach((x, i) => {
     const big = i === 2 || i === 3;
     const c = cone(lid, big ? 0.036 : 0.026, big ? 0.11 : 0.075, fang, x, -(big ? 0.05 : 0.032), Dp - T / 2, 8);
@@ -5625,11 +5660,11 @@ const BUILDERS = {
   counter_dark, pedestal, potion_shelf, candelabra, cauldron, crystals, rug_stars, sign_dark, curtains,
   sofa, armchair, coffee_table, wardrobe, minifridge, aquarium, arcade, synth, guitar, cat_tree, fireplace,
   mic_stand, ring_light, cactus, monstera, pouf, globe, telescope, lava_lamp, speaker, gaming_pc, rug_round, rug_stripes,
-  clock, window: windowNight, painting, mirror_round, neon_heart, darts, bulb_lights, onair, trophy_shelf, treasure_map,
+  clock, window: windowNight, painting, neon_heart, darts, bulb_lights, onair, trophy_shelf, treasure_map,
   bed_small, desk_monitor, office_chair, bonsai, flower_vase, football, easel, yoga_mat, bike, pottery_wheel,
   sewing_machine, camera, chess_table, board_games, fishing_rod, rug_egg, xmas_tree, record_player, rug_meadow, egg_chair,
   star_garland, stained_glass, dreamcatcher, cobweb, katana, ivy_vines, mirror_tall, crystal_shelf, car_shelf, hanging_plant,
-  plush_shelf, wall_fan, vinyl_wall, moodboard, companion_cube, traffic_cone, question_block, junimo, tetris_pouf, mc_torch,
+  plush_shelf, lenivka_collection, wall_fan, vinyl_wall, moodboard, companion_cube, traffic_cone, question_block, junimo, tetris_pouf, mc_torch,
   leshy_mask, apple_tree, sun_lamp, neon_palm, life_crystal, banner,
   safe, lenivka_figure, wall_compass, spiked_rug, grand_wardrobe, staircase, storage_box, wall_map,
   teeth_chest, yarn_balls, treasure_chest, rug_heart, game_console,
