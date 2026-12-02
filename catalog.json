@@ -174,7 +174,9 @@
     {"id": "treasure_chest", "code": 146, "name": "Сундук с сокровищами", "rarity": "rare", "surface": "floor", "w": 2, "d": 1, "height": 1.3},
     {"id": "rug_heart", "code": 147, "name": "Ковёр-сердце", "rarity": "mythical", "surface": "cover", "w": 3, "d": 3, "height": 0.05, "prefer": "center"},
     {"id": "game_console", "code": 148, "name": "Игровая консоль", "rarity": "epic", "surface": "floor", "w": 1, "d": 1, "height": 0.7, "prefer": "center"},
-    {"id": "lenivka_collection", "code": 149, "name": "Коллекция Ленивок", "rarity": "mythical", "surface": "wall", "pickWallArea": true, "w": 2, "h": 2}
+    {"id": "lenivka_collection", "code": 149, "name": "Коллекция Ленивок", "rarity": "mythical", "surface": "wall", "pickWallArea": true, "w": 2, "h": 2},
+    {"id": "generals_poster", "code": 150, "name": "Постер «Генеральские котлы»", "rarity": "mythical", "surface": "wall", "private": true, "w": 2, "h": 4},
+    {"id": "loudgames_neon", "code": 151, "name": "Неоновая надпись LoudGamesStudio", "rarity": "mythical", "surface": "wall", "private": true, "w": 4, "h": 2}
   ],
   "templates": {
     "light_shop": {

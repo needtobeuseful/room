@@ -3095,11 +3095,173 @@ function star_garland(g, t) {
   lights.forEach(([x, y, z], i) => { if (i % 2 === 0) glow(g, 0xffcf70, 0.28, x, y, z + 0.03, 0.5); });
 }
 
-// Карточки строятся синхронно и только один раз: обе картинки нужны до первого buildModel.
-const [stainedGlassTexture, lenivkaAtlas] = await Promise.all(
-  ['stained-glass.webp', 'lenivka-collection.webp'].map((name) =>
+// Карточки строятся синхронно и только один раз: текстуры нужны до первого buildModel.
+const [stainedGlassTexture, lenivkaAtlas, generalsTexture] = await Promise.all(
+  ['stained-glass.webp', 'lenivka-collection.webp', 'generals-poster.png'].map((name) =>
     new THREE.TextureLoader().loadAsync(new URL(name, import.meta.url).href).catch(() => null)),
 );
+if (generalsTexture) {
+  generalsTexture.colorSpace = THREE.SRGBColorSpace;
+  generalsTexture.anisotropy = 4;
+}
+const posterPrint = new THREE.MeshBasicMaterial({ map: generalsTexture, toneMapped: false });
+
+function generals_poster(g, t) {
+  if (!generalsTexture) return;
+  const { width, height } = generalsTexture.image;
+  const rim = 0.038, bevel = 0.007;
+  const scale = Math.min((t.w - 0.04 - 2 * rim) / width, (t.h - 0.04 - 2 * rim) / height);
+  const w = width * scale, h = height * scale;
+  const graphite = mat(0x41454a, { metal: 0.23, rough: 0.62 });
+  box(g, w + 2 * (rim - 0.005), h + 2 * (rim - 0.005), 0.030, graphite, 0, 0, 0.018, 0.008);
+
+  // Фаски образуют цельный бортик вокруг слегка утопленного отпечатка.
+  const corners = (margin) => {
+    const x = w / 2 + margin, y = h / 2 + margin;
+    return [new THREE.Vector2(-x, -y), new THREE.Vector2(-x, y),
+      new THREE.Vector2(x, y), new THREE.Vector2(x, -y)];
+  };
+  const outline = new THREE.Shape(corners(rim - bevel));
+  outline.holes.push(new THREE.Path(corners(bevel).reverse()));
+  const frame = new THREE.ExtrudeGeometry(outline, {
+    depth: 0.017, bevelEnabled: true, bevelThickness: 0.008, bevelSize: bevel, bevelSegments: 1,
+  });
+  place(g, frame, [mat(0x89919b, { metal: 0.30, rough: 0.52 }),
+    mat(0xb7bdc4, { metal: 0.32, rough: 0.45 })], 0, 0, 0.039);
+  place(g, new THREE.PlaneGeometry(w, h), posterPrint, 0, 0, 0.043);
+}
+
+// Линии гибки стекла: первая точка, затем прямые (2 координаты)
+// и кривые Безье (4 или 6). Координаты отсчитываются вверх от базовой линии.
+const neonBowl = [[5, 3.4], [5, 6.8, 2.5, 6.8], [0, 6.8, 0, 3.4],
+  [0, 0, 2.5, 0], [5, 0, 5, 3.4]];
+const neonLetters = {
+  L: [5.4, [[0, 10.6], [0, 1], [0, 0, 1, 0], [5.4, 0]]],
+  o: [5, neonBowl],
+  u: [5.2, [[0, 6.8], [0, 2.6], [0, -0.5, 2.7, 0.1], [5.2, 0.6, 5.2, 3.5], [5.2, 6.8]]],
+  d: [5, neonBowl, [[5, 3.4], [5, 10.7]]],
+  G: [7.3, [[7, 9.2], [5.9, 10.6, 3.9, 10.6], [0.1, 10.6, 0, 6.7], [0, 4.1],
+    [0, 0, 3.9, 0], [7.3, 0, 7.3, 3.1], [7.3, 4.6], [7.3, 5, 6.9, 5], [4.1, 5]]],
+  a: [5, neonBowl, [[5, 3.4], [5, 0.1]]],
+  m: [8.4, [[0, 0.1], [0, 6.6]], [[0, 4], [0.8, 6.8, 2.4, 6.8],
+    [4.2, 6.8, 4.2, 4.3], [4.2, 0.1]], [[4.2, 4], [5, 6.8, 6.5, 6.8], [8.4, 6.8, 8.4, 4.3], [8.4, 0.1]]],
+  e: [5.3, [[0.4, 3.3], [4.7, 3.3], [5.3, 3.3, 5.2, 4.3],
+    [4.9, 7, 2.6, 6.8], [0, 6.8, 0, 3.5], [0, -0.2, 2.9, 0], [4.2, 0, 5.1, 1]]],
+  s: [4.7, [[4.6, 6.1], [3.8, 6.9, 2.3, 6.8], [-0.3, 6.8, -0.5, 4.4, 2, 3.6],
+    [2.8, 3.3], [5.8, 2.4, 4.9, 0, 2.4, 0], [0.9, 0, 0, 1]]],
+  S: [6.5, [[6.2, 9.4], [5.1, 10.7, 3.3, 10.6], [-0.6, 10.6, -1.2, 6.8, 2.6, 5.7],
+    [3.9, 5.2], [8.4, 3.9, 6.7, 0, 3.2, 0], [1.2, 0, 0, 1.4]]],
+  t: [4.3, [[1.4, 9.4], [1.4, 2.1], [1.4, -0.4, 4.3, 0.3]], [[0, 6.5], [4.1, 6.5]]],
+  i: [0.8, [[0.4, 0.1], [0.4, 6.5]], [[0.4, 9.1], [0.4, 9.5]]],
+};
+
+function makeStudioNeon() {
+  const sign = new THREE.Group();
+  const width = 4.3, height = 2.2, pixels = 240;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * pixels;
+  canvas.height = height * pixels;
+  const ctx = canvas.getContext('2d');
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const glass = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const rose = { edge: '#ef1463', core: '#fff2d6', light: '#ff2878' };
+  const aqua = { edge: '#008bba', core: '#d9ffff', light: '#00e9ff' };
+  const ends = new Map([[rose, []], [aqua, []]]);
+
+  function tintGlass(geometry, color) {
+    // У стеклянной трубки насыщенный обод и узкая светлая сердцевина.
+    const normals = geometry.getAttribute('normal'), colors = [];
+    const edge = new THREE.Color(color.edge), core = new THREE.Color(color.core), tint = new THREE.Color();
+    for (let i = 0; i < normals.count; i++) {
+      tint.copy(edge).lerp(core, Math.max(0, normals.getZ(i)) ** 7);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    return geometry;
+  }
+
+  function bend(commands, x, y, scale, radius, color) {
+    const point = (a, b) => new THREE.Vector3(x + a * scale, y + b * scale, 0);
+    let start = point(...commands[0]);
+    const path = new THREE.CurvePath();
+    for (const coords of commands.slice(1)) {
+      const end = point(...coords.slice(-2));
+      if (coords.length === 2) path.add(new THREE.LineCurve3(start, end));
+      else if (coords.length === 4) path.add(new THREE.QuadraticBezierCurve3(start, point(...coords), end));
+      else path.add(new THREE.CubicBezierCurve3(start, point(...coords), point(...coords.slice(2)), end));
+      start = end;
+    }
+    const steps = Math.max(8, Math.ceil(path.getLength() * 100));
+    const closed = path.getPoint(0).distanceToSquared(path.getPoint(1)) < 1e-10;
+    const geometry = tintGlass(new THREE.TubeGeometry(path, steps, radius, 16, closed), color);
+    place(sign, geometry, glass, 0, 0, 0.115).castShadow = false;
+    if (!closed) {
+      for (const p of [path.getPoint(0), path.getPoint(1)]) {
+        ends.get(color).push(new THREE.Matrix4().makeScale(radius, radius, radius).setPosition(p.x, p.y, 0.115));
+      }
+    }
+
+    // На стену проецируется только рассеянный свет вдоль этой же трубки.
+    ctx.beginPath();
+    path.getSpacedPoints(steps).forEach((p, i) => {
+      const px = (width / 2 + p.x) * pixels, py = (height / 2 - p.y) * pixels;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = color.light;
+    for (const [blur, opacity] of [[17, 0.58], [5, 0.85]]) {
+      ctx.filter = 'blur(' + blur + 'px)';
+      ctx.globalAlpha = opacity;
+      ctx.lineWidth = radius * pixels * 3.6;
+      ctx.stroke();
+    }
+  }
+
+  function row(word, span, spacing, baseline, radius, color) {
+    const units = [...word].reduce((sum, c) => sum + neonLetters[c][0] + spacing, -spacing);
+    const scale = span / units;
+    let x = -span / 2;
+    for (const c of word) {
+      const [advance, ...strokes] = neonLetters[c];
+      for (const stroke of strokes) bend(stroke, x, baseline, scale, radius, color);
+      x += (advance + spacing) * scale;
+    }
+  }
+  row('LoudGames', 3.64, 1.8, 0.035, 0.025, rose);
+  row('Studio', 1.66, 3.3, -0.63, 0.021, aqua);
+  for (const side of [-1, 1]) {
+    bend([[0.98 * side, -0.37], [1.46 * side, -0.37], [1.54 * side, -0.37, 1.60 * side, -0.30],
+      [1.67 * side, -0.22], [1.72 * side, -0.16, 1.82 * side, -0.16]], 0, 0, 1, 0.018, aqua);
+    bend([[1.09 * side, -0.52], [1.50 * side, -0.52], [1.63 * side, -0.52, 1.70 * side, -0.43]],
+      0, 0, 1, 0.014, aqua);
+  }
+  for (const [color, matrices] of ends) {
+    const caps = new THREE.InstancedMesh(tintGlass(new THREE.SphereGeometry(1, 16, 10), color), glass, matrices.length);
+    matrices.forEach((matrix, i) => caps.setMatrixAt(i, matrix));
+    sign.add(caps);
+  }
+  const mount = mat(0x655966, { metal: 0.7, rough: 0.35 });
+  for (const [x, y] of [[-1.82, 0.19], [1.33, 0.22], [-1.46, -0.37], [1.46, -0.37]]) {
+    rod(sign, [x, y, 0.008], [x, y, 0.024], 0.033, mount, 12);
+    rod(sign, [x, y, 0.024], [x, y, 0.107], 0.018, mount, 10);
+  }
+  const spill = new THREE.CanvasTexture(canvas);
+  spill.colorSpace = THREE.SRGBColorSpace;
+  const reflection = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({
+    map: spill, transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  reflection.position.z = 0.014;
+  reflection.userData.glow = { base: 1 };
+  sign.add(reflection);
+  return sign;
+}
+
+let studioNeon = null;
+function loudgames_neon(g) {
+  studioNeon ??= makeStudioNeon();
+  g.add(studioNeon.clone());
+}
+
 if (stainedGlassTexture) {
   stainedGlassTexture.colorSpace = THREE.SRGBColorSpace;
   stainedGlassTexture.anisotropy = 4;
@@ -5667,7 +5829,7 @@ const BUILDERS = {
   plush_shelf, lenivka_collection, wall_fan, vinyl_wall, moodboard, companion_cube, traffic_cone, question_block, junimo, tetris_pouf, mc_torch,
   leshy_mask, apple_tree, sun_lamp, neon_palm, life_crystal, banner,
   safe, lenivka_figure, wall_compass, spiked_rug, grand_wardrobe, staircase, storage_box, wall_map,
-  teeth_chest, yarn_balls, treasure_chest, rug_heart, game_console,
+  teeth_chest, yarn_balls, treasure_chest, rug_heart, game_console, generals_poster, loudgames_neon,
 };
 
 // Обои и пол - образцы по их цветам, у всех одинаковые

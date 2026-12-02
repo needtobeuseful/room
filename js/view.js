@@ -29,7 +29,7 @@
 //   {type: 'hide'}   - убрать всё и перестать рисовать;
 //   {type: 'thumbs'} - картинки всей мебели: {type: 'thumbs', urls: {id: png}};
 //   {type: 'outfit', token, look, item} - фигурка в новой вещи
-//       для карточки находки: {type: 'outfit', token, url};
+//       для карточки находки: {type: 'outfit', token, item, url};
 //   {type: 'sleep', seconds} - фигурка закрывает глаза и спит (отдых в
 //       чужой комнате);
 //   {type: 'fake', kind, ...} - чужая комната оказалась подделкой подвала:
@@ -151,6 +151,7 @@ const CENTER = new THREE.Vector3(S / 2, H / 2, S / 2);
 
 let items = [];
 let figure = null;       // фигурка игрока в комнате
+let hostFigure = null;   // хозяин настоящей гостевой комнаты
 let shop = null;         // лавка NPC (shop.js), если показываем лавку
 let target = null;       // куда положить силуэт: {cx, cy, hexWidth} в пикселях рамки
 let pixelsPerUnit = 1;
@@ -202,6 +203,8 @@ function clearItems() {
   items = [];
   if (figure) scene.remove(figure);
   figure = null;
+  if (hostFigure) scene.remove(hostFigure);
+  hostFigure = null;
   if (shop) shop.dispose();
   shop = null;
 }
@@ -500,9 +503,24 @@ function prepareShop(message, layout, colors) {
   });
 }
 
-function show() {
+function show(hostLook) {
   if (showing) return;
   showing = true;
+  if (figure && typeof hostLook === 'string') {
+    const guest = figureCell();
+    const cell = bestCell((a, b) => {
+      if (a === guest.a && b === guest.b) return null;
+      // Боковой угол изометрической комнаты, подальше от гостя на экране.
+      const corner = Math.min(a + S - 1 - b, S - 1 - a + b);
+      return corner + 2 * Math.max(0, 2 - Math.abs((a - b) - (guest.a - guest.b)));
+    });
+    hostFigure = kit.buildFigure(kit.wardrobe, lookFromCode(hostLook));
+    if (cell) hostFigure.position.set(cell.a + 0.5, 0, cell.b + 0.5);
+    // Даже при полностью заставленном полу хозяина видно у переднего края.
+    else hostFigure.position.set(guest.a < S / 2 ? S - 0.2 : 0.2, 0, S - 0.2);
+    hostFigure.rotation.y = kit.FACING.down;
+    scene.add(hostFigure);
+  }
   const start = performance.now() + 150;
   items.forEach((item, index) => {
     item.obj.visible = !item.hidden;
@@ -535,6 +553,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
   if (shop) shop.update(dt, time);
+  if (hostFigure) kit.breathe(hostFigure, time - shownAt);
   if (figure && !figureHeld) {
     // Фигурка дышит и моргает. Дыхание начинается с обычного роста - ровно
     // таким картинка фигурки была в виджете за миг до этого
@@ -1276,12 +1295,12 @@ window.addEventListener('message', (event) => {
       target = message.target || target;
       placeCamera();
       if (showing) renderer.render(scene, camera);
-    } else if (message.type === 'show') show();
+    } else if (message.type === 'show') show(message.hostLook);
     else if (message.type === 'hide') hide();
     else if (message.type === 'thumbs') {
       tell({ type: 'thumbs', urls: makeThumbnails(catalog.items, buildModel, 128) });
     } else if (message.type === 'outfit') {
-      tell({ type: 'outfit', token: message.token, url: kit ? outfitPicture(message) : null });
+      tell({ type: 'outfit', token: message.token, item: message.item, url: kit ? outfitPicture(message) : null });
     }
   } catch (error) {
     tell({ type: 'error', message: String(error.message || error) });

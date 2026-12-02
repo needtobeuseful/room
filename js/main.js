@@ -106,8 +106,8 @@ if (incoming.error || (incoming.link && !linked)) {
   }
 }
 
-// В режиме каталога видно всё, у зрителя - только его мебель
-const types = catalog.items.filter((type) => catalogMode || owned.has(type.code));
+// Приватная мебель появляется в редакторе только у её владельца.
+const types = catalog.items.filter((type) => catalogMode ? !type.private : owned.has(type.code));
 const available = (type) => (catalogMode ? Infinity : (owned.get(type.code) || 0) - placedCount(type));
 
 // ---------------------------------------------------------------- сцена
@@ -904,7 +904,7 @@ function setupTexts() {
     document.title = 'Каталог мебели';
     $('#title').textContent = 'Каталог мебели';
     $('#mode-badge').hidden = false;
-    $('#shop-title').textContent = 'Вся мебель';
+    $('#shop-title').textContent = 'Мебель и отделка';
     $('#shop-sub').textContent = 'Режим каталога: без ограничений, для особых комнат игры';
     $('#hint').innerHTML = PHONE.matches
       ? 'Нажми на мебель внизу - она появится в комнате.<br>Двигай её пальцем. Обои и пол - на своих вкладках.'
